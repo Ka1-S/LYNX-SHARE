@@ -67,6 +67,14 @@ def still(kind, n):
             and r["under the name"] == "nothing" and r["next start offers the copy"] and r.get("the copy, bpm") == 77}
 
 
+def with_samples(project, samples):
+    """the song with these files as audio clips in the Playlist (a DAWproject file takes the samples of clips, not those of a channel nothing plays)"""
+    for i, sample in enumerate(samples):
+        project["channels"].append({**project["channels"][0], "name": Path(sample).stem, "instrument": "audioClip", "sample": str(sample)})
+        project["playlist"].append([0, 8 + i, 0, 15360, 0, 1, len(project["channels"]) - 1])
+    return project
+
+
 class Next(pk.Lynx):
     """the next start: nothing is clicked away or opened first"""
 
@@ -97,9 +105,7 @@ def works(kind, n):
     with wav.open("wb") as f:
         f.write(b"RIFF" + struct.pack("<I", 36 + data) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 2, 48000, 192000, 4, 16) + b"data" + struct.pack("<I", data))
         f.write(os.urandom(data))  # (nothing a zip can make smaller)
-    project = json.loads(pk.song.read_text())
-    project["channels"].append({**project["channels"][0], "name": "Long", "instrument": "sampler", "sample": str(wav)})
-    song.write_text(json.dumps(project))
+    song.write_text(json.dumps(with_samples(json.loads(pk.song.read_text()), [wav])))
     pk.song, before = song, pk.song
     r = {}
     try:
@@ -132,9 +138,7 @@ def decodes(n):
     target = folder / "files/Kept.dawproject"
     target.parent.mkdir(parents=True)
     song = folder / "Late Bus long.lynx"
-    project = json.loads(pk.song.read_text())
-    project["channels"].append({**project["channels"][0], "name": "Long", "instrument": "sampler", "sample": str(long)})
-    song.write_text(json.dumps(project))
+    song.write_text(json.dumps(with_samples(json.loads(pk.song.read_text()), [long])))
     pk.song, before = song, pk.song
     r, slow = {}, threading.Event()
     try:
@@ -185,16 +189,14 @@ def fast(kind, disk, n):
     target = folder / f"files/Kept{pk.KINDS[kind][1]}"
     target.parent.mkdir(parents=True)
     song, data = folder / "Late Bus long.lynx", 100 * 1000 * 1000
-    project = json.loads(pk.song.read_text())
     wavs = [folder / f"long{i}.wav" for i in range(5)]
     for wav in wavs:
         with wav.open("wb") as f:
             f.write(b"RIFF" + struct.pack("<I", 36 + data) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 2, 48000, 192000, 4, 16) + b"data" + struct.pack("<I", data))
             for _ in range(100):
                 f.write(os.urandom(1000000))
-        project["channels"].append({**project["channels"][0], "name": wav.stem, "instrument": "sampler", "sample": str(wav)})
     os.sync()
-    song.write_text(json.dumps(project))
+    song.write_text(json.dumps(with_samples(json.loads(pk.song.read_text()), wavs)))
     pk.song, before = song, pk.song
     try:
         x = pk.Lynx(folder, "A", preload={"SLOW192B_US": "164", "SLOW192B_CACHED": "1", "SLOW192B_SYNC_MS": "25"} if disk == "hard disk" else False)

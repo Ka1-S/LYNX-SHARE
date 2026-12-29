@@ -117,7 +117,8 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
 // Round 192b: `out`, and `told` hears about every further megabyte written, on the writer's own thread: a box that shows it is
 // seen to be working (ui/WindowOwner.h, watchProgressWindows). A big sample comes in one call, and what the system takes at once
 // may be long on its way to a slow drive: so it is handed on in pieces, and now and then it waits for the drive: after 4 MB,
-// then after what the drive took in five seconds at the speed just seen, 64 MB at most (each wait costs a hard disk some 20 ms)
+// then after what the drive takes in ten seconds at the speed just seen, 256 MB at most (each wait costs a hard disk some 25 ms:
+// 500 MB took 0.2 s longer with a wait for every 64 MB)
 class CountedStream final : public juce::OutputStream
 {
 public:
@@ -142,7 +143,7 @@ public:
                 if (auto* file = dynamic_cast<juce::FileOutputStream*> (&to); file != nullptr && file->getStatus().failed())
                     return false; // (a drive that went away gets no more; writeWith says why)
                 const auto perMs = (double) (now - synced) / std::max (0.1, juce::Time::getMillisecondCounterHiRes() - from);
-                step = (juce::int64) std::clamp (perMs * 5000.0, 4.0 * (1 << 20), 64.0 * (1 << 20));
+                step = (juce::int64) std::clamp (perMs * 10000.0, 4.0 * (1 << 20), 256.0 * (1 << 20));
                 synced = now;
             }
             if (now - said >= (1 << 20))
