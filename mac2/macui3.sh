@@ -96,6 +96,8 @@ for w in (820, 1024, 1100, 1280, 1440):
         wa, wb = whole(ja["ocr"]), whole(jb["ocr"])
         n, where = differ(pa, pb, (40, 53, w, 128))   # the toolbar band right of the hint column: the panels
         m, wm = differ(pa, pb, (0, 25, w, 200))       # the window's whole top: toolbar, banner, strip
+        st, _ = differ(pa, pb, (0, 145, w, 200))      # (192d) under the banner: a strip there in this build only
+        print(f"STRIP {style} {w}: {'yes' if st > 200 else 'no'} ({st} px differ under the banner)")
         if wa:
             ok = wb and m == 0
             print(f"RESULT {style} {w}: 0.1.35.1's hint whole; this build's whole: {wb}; the top differs in {m} px {wm or ''} -> {'ok' if ok else 'FAIL'}")
