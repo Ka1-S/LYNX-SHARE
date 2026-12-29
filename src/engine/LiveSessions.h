@@ -473,6 +473,8 @@ private:
     std::map<juce::String, std::pair<int, juce::String>> mediaOrigin; // host: sha -> (peer, name) whose song brought it (fetched when asked)
     std::map<live::Key, std::string> renderedSig;
     juce::int64 lastNeedMs = 0, lastLocalChangeMs = 0, lastEventMs = 0, lastPingMs = 0, lastRenderCheckMs = 0;
+    juce::int64 lastQueueMovedMs = 0; // round 195o: when the writer last took bytes from the link's queue (or it was empty)
+    std::size_t lastQueuedBytes = 0;
     std::uint64_t needStamp = 0;
     bool rendering = false;
     std::vector<Person> people;   // as of the last "people" (guests) / recomputed (host)

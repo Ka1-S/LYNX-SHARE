@@ -44,6 +44,12 @@ const juce::String tokenPrefix = "lynx-media:";
 constexpr juce::int64 inlineHashBytes = 1 << 20; // files above this are hashed off the message thread
 constexpr int chatShown = 60;                    // chat lines a late guest gets
 constexpr juce::int64 silenceMs = 35000;         // nothing at all from the relay for this long: the connection is dead
+// round 195o: the relay answers a ping at once, so a link that answers nothing for 12 s while nothing of ours waits to go out
+// is dead too: the session says so and reconnects then, not after 35 s with no word (a 50 s cut showed "Reconnecting..."
+// only after 34.8 s). A ping every 3 s keeps a quiet link's last answer at most ~3 s old, so a hiccup of a few seconds
+// passes unseen. While our own bytes still leave (an upload: the queue shrinks) the 35 s rule alone counts, because the
+// answers can wait behind our upload.
+constexpr juce::int64 pingEveryMs = 3000, quietDeadMs = 12000, queueStuckMs = 3000;
 // round 190xf: the relay's close code for "restarting: the rooms are kept, connect again" (server/app/lynx_relay.py)
 constexpr int closeRestart = 4004;
 constexpr juce::int64 relayGoneWaitMs = 3 * 60 * 1000; // guests: how long a 404 after a relay restart is waited out
@@ -831,11 +837,18 @@ void LiveSessionManager::pump()
     // a connection that went silent (no frame, no pong) is dead even when the system has not noticed yet
     if (link.isOpen() && (state == State::live || state == State::waitingHost))
     {
-        if (now - lastPingMs >= 10000)
+        if (now - lastPingMs >= pingEveryMs)
         {
             lastPingMs = now;
             link.sendText ("{\"type\":\"ping\",\"t\":" + std::to_string (now) + "}");
         }
+        const auto queued = link.queuedBytes();
+        if (queued == 0 || queued < lastQueuedBytes)
+            lastQueueMovedMs = now; // (nothing waits, or the writer took some: our side of the link moves)
+        lastQueuedBytes = queued;
+        const bool uploading = queued > 0 && now - lastQueueMovedMs < queueStuckMs;
+        if (now - lastEventMs > quietDeadMs && ! uploading)
+            return lostConnection (tr ("The connection to the session was lost."));
         if (now - lastEventMs > silenceMs)
             return lostConnection (tr ("The connection to the session went silent."));
     }
