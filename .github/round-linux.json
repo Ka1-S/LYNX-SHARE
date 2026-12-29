@@ -1,0 +1,7 @@
+{
+ "checks": ["tests/round/tweakname193d.sh"],
+ "suite": "",
+ "base": "02aa5095838bf0c36c5c399b72de05e99d13e61c",
+ "targets": "",
+ "minutes": 90
+}
