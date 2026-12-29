@@ -59,3 +59,16 @@ def has_window(pid):
 
 def picture(path):
     subprocess.run(["screencapture", "-x", str(path)], capture_output=True, timeout=30)
+
+
+def title_bar_point(pid):
+    """A point on the title bar of the process's largest window (kCGWindowBounds include the title bar), or None"""
+    best = None
+    for w in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, Q.kCGNullWindowID) or []:
+        if int(w.get("kCGWindowOwnerPID", -1)) != pid or w.get("kCGWindowLayer", -1) != 0:
+            continue
+        b = w["kCGWindowBounds"]
+        area = float(b["Width"]) * float(b["Height"])
+        if best is None or area > best[0]:
+            best = (area, int(b["X"] + b["Width"] / 2), int(b["Y"]) + 12)
+    return (best[1], best[2]) if best else None

@@ -147,6 +147,18 @@ class Lynx:
                 break
             time.sleep(1)
         time.sleep(3)
+        if MAC:
+            self.bring_to_front()
+
+    def bring_to_front(self):
+        """(Mac) a program started from a shell is not the front one: its keys would go to Finder. A click on its title bar, as
+        a user does, makes it the front program"""
+        subprocess.run(["osascript", "-e", f'tell application "System Events" to set frontmost of (first process whose unix id is {self.proc.pid}) to true'],
+                       capture_output=True, timeout=20)
+        point = mac.title_bar_point(self.proc.pid)
+        if point:
+            mac.click(*point)
+        time.sleep(0.8)
 
     def call(self, op, _tries=12, **args):
         import remote_control as rc
