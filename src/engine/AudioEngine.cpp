@@ -9932,6 +9932,8 @@ bool AudioEngine::resetInPlace (std::size_t track, std::size_t slot) const
 
 bool AudioEngine::resetKeptUnits (double until)
 {
+    const auto began = juce::Time::getMillisecondCounterHiRes();
+    resetsForTest = {};
     std::vector<Effect*> units;
     const Song& now = song;
     for (std::size_t t = 0; t < now.mixer.size(); ++t)
@@ -9971,6 +9973,7 @@ bool AudioEngine::resetKeptUnits (double until)
     work();
     for (auto& t : helpers)
         t.join();
+    resetsForTest = { (double) units.size(), juce::Time::getMillisecondCounterHiRes() - began };
     return true;
 }
 

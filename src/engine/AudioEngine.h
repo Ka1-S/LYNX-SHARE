@@ -2484,6 +2484,7 @@ private:
     bool resetInPlace (std::size_t track, std::size_t slot) const;
     // resets them all, on a few threads, while the rack stands still. False: a block did not end by `until`
     bool resetKeptUnits (double until);
+    std::array<double, 2> resetsForTest {}; // how many the last call reset, and how long it kept the message thread (ms)
     bool noHelpersForTest = false; // (a second thread can't be had: resetKeptUnits goes on with what it has)
     // the settings (their hash) the running units of those kinds were made with (keepsWhatItWasMadeWith)
     std::unordered_map<const Effect*, std::uint64_t> effectsMadeWith;

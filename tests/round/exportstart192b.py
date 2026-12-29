@@ -7,7 +7,7 @@ jackd, its dummy backend will do; any build, the released ones too). Real keys a
 A hardware insert is put on the last insert that has no effects (nothing plays through it), for the window's switch. Each round: Ctrl+R: until the Export window can be
 used; "Render through the hardware in real time" clicked; Export..., a path typed, Return: until LYNX plays; Cancel. In every second round the song plays when Ctrl+R is
 pressed; in every third one Return follows as fast as a hand can (the switch, Export..., Return, with the name the dialog offers): the time from the click on the
-switch. While the window is open the control interface is asked all the time: the longest time without an answer. LYNX's peak memory from the window's opening until
+switch. While the window is open the control interface is asked all the time: the longest time without an answer; again from Return until three seconds after the start (a pause of the windows). LYNX's peak memory from the window's opening until
 three seconds after the start.
 Then four times ("window only", every second time while the song plays): the Export window open for four seconds without the switch, closed with Escape: LYNX's peak
 memory from its opening until four seconds after it has gone, what it holds then, and its processor time in those eight seconds (0.1.35.1 makes nothing for it).
@@ -167,12 +167,13 @@ for n in range(1, rounds + 1):  # (--rounds 0: only LYNX's end below)
             time.sleep(0.8)
             sh("import", "-window", "root", out / f"{label}-{n}.png")
         r["longest without an answer, the window open, s"] = round(w.worst, 3)
-        w.since = 0.0
+        w.since = w.worst = 0.0
         t = time.time()
         sh("xdotool", "key", "Return")
         r["Return came after the switch by s"] = round(t - clicked, 2)
         r["Return at once: it plays after s" if quick else "it plays after s"] = round(w.since - t, 3) if until(lambda: w.since > t, 60, 0.002) else None
         time.sleep(3)
+        r["longest without an answer, the start, s"] = round(w.worst, 3)
         r["peak memory, MB"] = round(memory("VmHWM"), 1)
         r["title"] = next((x for x in windows().values() if x.startswith("Exporting")), None)
         w.stop = True

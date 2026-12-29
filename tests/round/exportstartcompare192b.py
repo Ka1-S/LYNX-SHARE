@@ -51,7 +51,7 @@ for song in sorted({k[1] for k in first}):
     for how, what in (("ahead", "the Export window open for a while"), ("playing", "the same while the song plays"), ("", "Return at once")):  # (0.1.35.1 does the same for all)
         judge(f"{song}, first sound, {what}", first["old", song, ""], first["repair", song, how], "ms")
 for (song, k), v in sorted(user.items()):
-    if k in ("it plays after s", "Return at once: it plays after s", "the window opens after s", "longest without an answer, the window open, s"):
+    if k in ("it plays after s", "Return at once: it plays after s", "the window opens after s", "longest without an answer, the window open, s", "longest without an answer, the start, s"):
         judge(f"{song}, {k}", v["released"], v["repair"], "s")
     if k.startswith("window only") and k.endswith("processor, s"):  # (the Export window opened and closed, its switch untouched)
         judge(f"{song}, {k}", v["released"], v["repair"], "s")

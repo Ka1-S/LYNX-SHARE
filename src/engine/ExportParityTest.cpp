@@ -985,6 +985,7 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
             a.l.resize (wanted);
             a.r.resize (wanted);
             const auto& steps = live.bounceStepsForTest;
+            how << "; " << (int) live.resetsForTest[0] << " effects reset in " << juce::String (live.resetsForTest[1], 1) << " ms" << (live.noHelpersForTest ? " (no second thread)" : "");
             how << "; stopped after " << juce::String (steps[1], 1) << ", units " << juce::String (steps[2], 1) << ", rack " << juce::String (steps[3], 1) << ", event " << juce::String (steps[4], 1)
                 << ", started " << juce::String (steps[5], 1) << " (" << juce::String (took, 1) << "), heard " << juce::String (firstMs, 1) << " ms";
             return std::pair { a, firstMs };
