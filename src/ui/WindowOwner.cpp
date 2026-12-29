@@ -2666,6 +2666,9 @@ void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void
         if ((flags & juce::FileBrowserComponent::saveMode) != 0)
             if (auto* name = firstTextField (*box))
             {
+                // (the box itself must not want it, as JUCE's AlertWindow doesn't: when the window is up at once the field has the
+                // keyboard here already, and the system's own word of it, a moment later, gave it to the box)
+                box->setWantsKeyboardFocus (false);
                 name->grabKeyboardFocus();
                 if (! name->hasKeyboardFocus (false))
                     box->getProperties().set (startsInName, true);
