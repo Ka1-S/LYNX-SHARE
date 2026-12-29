@@ -9,7 +9,7 @@ permissions:
   contents: read
   actions: read
 env:
-  RUN_NEW: '52280326843' # (Q91's red: the merging head d6a17b7196, before the fallback weighed the place; its green was 52354588582 on 52315854923)
+  RUN_NEW: '52416954647' # (Q91-only head c348fb6fb4 on R6; Q91's red stays 52359682058 on build 52280326843)
   ONLY_PLUG: '0'
 jobs:
   frames:
