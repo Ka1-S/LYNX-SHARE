@@ -101,7 +101,9 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
         double seconds = 0.0;
         int rate = 0, channels = 0;
     };
-    struct Cancelled {}; // (thrown through the export's core: it has no other way out of a song)
+    // (thrown out of readFile, embeddedName and sampleFormat below, through exportDawProject, which has no other way out of a song: nothing on
+    // that way may be noexcept)
+    struct Cancelled {};
     const auto goesOn = [&read] { return ! read || read (-1, {}); };
     std::map<std::string, Decoded> decoded;
     juce::int64 bytesRead = 0;
