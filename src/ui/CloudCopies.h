@@ -41,7 +41,7 @@ void noteSaved (const juce::File& projectFile);
 // The start, once the window is up: the copies a quit left unsent are queued again (about 30 s later)
 void begin();
 // The quit, in three steps (Main.cpp): beginShutdown() first (cuts every request at once, never waits);
-// windowsGone() once the main window is deleted (for the log line's timing); shutdown() late, after the hang watch has
+// windowsGone() once the windows are off the screen (for the log line's timing); shutdown() late, after the hang watch has
 // stopped: at most 1 s for the cut requests to end. One still under way then is left behind (sent again at the next
 // start); leftBehind() is true and the process must end through crashguard::exitNow, before static destructors run
 void beginShutdown();

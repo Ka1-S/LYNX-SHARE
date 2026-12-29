@@ -11259,6 +11259,7 @@ public:
         lynx::windows::stop(); // (a project double-clicked from now on opens in a LYNX of its own, not in this one, which nobody sees)
         lynx::safewrite::waitsAtTheEnd() = true; // (below: "settings written")
         quitMark ("quit: windows gone");
+        lynx::cloud::windowsGone(); // (round 197c: the cloud copies' quit line says when the user saw the windows go)
         // (R6, after the merge of 197a + 192a: LYNX waits only once its windows are gone, 192a's rule. The NSM client's thread can take
         // up to 2 s to stop, a system check still reading PipeWire's settings up to 3.5 s; both go before the main window they talk to)
         lynx::stopNsmClient(); // (round 197a: before the window it talks to)
@@ -11277,7 +11278,6 @@ public:
         remoteControl = nullptr; // cancels queued control work before its engine and UI go
         quitMark ("quit: window state saved, remote control closed");
         mainWindow = nullptr; // the UI goes before the engine
-        lynx::cloud::windowsGone(); // (round 197c: the cloud copies' quit line says when)
         quitCheckAfterUi();
         // round 190wv: the drawing caches' pictures (some drawn without readback, ui/ImageReadback.h) go while the graphics
         // device is still there, not at exit with the statics that hold them
