@@ -1,0 +1,47 @@
+# Throw-away (round 192b), never merge: a plug-in that now and then crashes while it is loaded, inside LYNX and in a process of its own (#517)
+name: ZL Equalizer 2 loaded again and again (192b)
+on:
+  push:
+    branches: ['wip/192b-zlload1']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  load:
+    name: ${{ matrix.version }}, ${{ matrix.how }}, ${{ matrix.copy }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: head, how: inside, copy: 1 }
+          - { version: head, how: inside, copy: 2 }
+          - { version: head, how: own process, copy: 1 }
+          - { version: 0.1.35.1, how: inside, copy: 1 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        if: matrix.version == 'head'
+        with: { name: LYNX-linux-both, path: app, run-id: 52326594086, github-token: '${{ github.token }}' }
+      - env: { V: "${{ matrix.version }}", HOW: "${{ matrix.how }}", COPY: "${{ matrix.copy }}", LYNX_OFFLINE: 1, LYNX_NO_FL: 1 }
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb openbox xdotool x11-utils imagemagick \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          mkdir -p app out lv2 zl
+          if [ "$V" = head ]; then tar xzf app/LYNX-linux.tar.gz -C app; else
+            gh release download "v$V-beta" -p "LYNX-$V-beta-linux-x86_64.tar.gz" -p SHA256SUMS.txt -D app
+            (cd app && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz); fi
+          bin=$(find "$PWD/app" -type f -name LYNX -perm -u+x | head -1)
+          curl -fsSL -o zl.zip "https://github.com/ZL-Audio/ZLEqualizer/releases/download/1.4.1/ZL.Equalizer.2-1.4.1-Linux-x86-64.zip"
+          echo "ba253ef4e608e5d6f72b2c341a7bc0d9c48b79e051806c2367d481814a4dc896  zl.zip" | sha256sum -c -
+          unzip -q zl.zip -d zl && find zl -type d -name '*.lv2' -exec cp -r {} lv2/ ';'
+          own=; [ "$HOW" = inside ] || own=--own-process; bad=0
+          one() { n=$1; Xvfb ":$n" -screen 0 1920x1080x24 > "out/xvfb$n.log" 2>&1 & sleep 2; DISPLAY=":$n" openbox > "out/wm$n.log" 2>&1 & sleep 2
+            DISPLAY=":$n" timeout 5000 python3 tests/round/zlload192b.py . "$bin" "out/$n" "$V-${own:-inside}-$COPY-$n" lv2 --opens 700 --minutes 35 --busy 2 $own; }
+          one 81 & a=$!; one 82 & b=$!; wait $a || bad=1; wait $b || bad=1; exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'zlload-${{ matrix.version }}-${{ matrix.how }}-${{ matrix.copy }}', retention-days: 14, path: "out/**/*.json\nout/**/*.png\nout/**/*.out\nout/**/crash*" }
