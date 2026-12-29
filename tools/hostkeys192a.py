@@ -138,12 +138,25 @@ class Hands:
         self.d._send(i)
 
     def tap(self, *names):
-        for n in names:
+        """as a hand does (12-28 rule): modifiers down ~120 ms before the key, up ~250 ms after it"""
+        mods = [n for n in names if n in ("ctrl", "alt", "shift")]
+        keys = [n for n in names if n not in mods]
+        for n in mods:
             self.key(n)
-            time.sleep(0.03)
-        for n in reversed(names):
+            time.sleep(0.04)
+        if mods:
+            time.sleep(0.12)
+        for n in keys:
+            self.key(n)
+            time.sleep(0.04)
+        for n in reversed(keys):
             self.key(n, True)
-            time.sleep(0.03)
+            time.sleep(0.04)
+        if mods:
+            time.sleep(0.25)
+        for n in reversed(mods):
+            self.key(n, True)
+            time.sleep(0.04)
 
     def click(self, x, y):
         self.d.move(x, y)
