@@ -34,4 +34,4 @@ for l in en de ru; do
   real $l nothing
 done
 kill "$wm" 2> /dev/null
-exit $ok
+sides_end $ok

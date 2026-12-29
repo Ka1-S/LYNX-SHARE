@@ -7,4 +7,4 @@ one() { LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$TMPDIR/quitwins-$1" timeout -s KILL 
 lost="^FAIL (a quit, then a project, during a save|... then a project, during it)"; bad=0
 one head "$APP"; [ "$(grep -cE "^ok   (a|two) .*: the (quit|newer one)" "$OUT/head.txt")" = 6 ] && grep -q "^ok   ... then a project, during it: the quit alone" "$OUT/head.txt" && ! grep -q "^FAIL" "$OUT/head.txt" || { echo "WRONG: head"; bad=1; }
 if base_has "a quit, then a project, during a save"; then one base "$BASE_APP"; grep -qE "$lost" "$OUT/base.txt" || { echo "WRONG: the base kept the quit"; bad=1; }; fi
-exit $bad
+sides_end $bad

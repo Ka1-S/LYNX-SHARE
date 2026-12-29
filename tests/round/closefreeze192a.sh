@@ -44,4 +44,4 @@ else
     done
     one base "$BASE_APP" served close-served; grep -q "^FAIL the unsaved project is there after it" "$OUT/base-served.txt" || { echo "WRONG: the base kept the project"; bad=1; }
 fi
-exit $bad
+sides_end $bad
