@@ -1,0 +1,7 @@
+{
+ "checks": ["tests/round/hintstrip322.sh"],
+ "suite": "",
+ "base": "2a581a1263d16fd6863b14b815911b2009a3392f",
+ "targets": "",
+ "minutes": 90
+}
