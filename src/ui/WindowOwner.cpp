@@ -304,6 +304,8 @@ struct DialogTextFocus final : juce::FocusChangeListener
         if (auto* top = focused->getTopLevelComponent(); top->getProperties().contains (startsInName))
         {
             top->getProperties().remove (startsInName); // (only the first focus: Tab and clicks move it freely afterwards)
+            if (juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown())
+                return; // (it came from a click: the keyboard stays where the user put it)
             if (auto* name = firstTextField (*top); name != nullptr && name != focused)
                 name->grabKeyboardFocus();
             return;
