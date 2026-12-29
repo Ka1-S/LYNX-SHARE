@@ -183,7 +183,8 @@ for name, text in (("setup-done.txt", "done\n"), ("language.txt", "en\n"), ("ui-
                    ("onboarding.txt", "choice=keep\ntipsOff=1\n")): # (no start page, welcome card or setup over the window)
     open(os.path.join(prof, "LYNX", name), "w").write(text)
 if mode == "oldkey":
-    open(os.path.join(prof, "LYNX", "keys.json"), "w").write('{\n  "transport.metronome": ["+"]\n}\n') # (as the Shortcut manager saves it)
+    # (as the Shortcut manager saves it; "1" as 0.1.35.1 on Linux saved Numpad 1: the main keyboard's digit)
+    open(os.path.join(prof, "LYNX", "keys.json"), "w").write('{\n  "transport.metronome": ["+", "1"]\n}\n')
 project = os.path.join(out, "ten.lynx")
 json.dump({"format": "lynx-project", "version": 1, "bpm": 120.0, "beatsPerBar": 4, "currentPattern": 4,
            "patterns": [{"name": "Pattern %d" % (i + 1), "notes": []} for i in range(10)]}, open(project, "w"))
@@ -349,23 +350,24 @@ if mode == "oldkey":
             say("%s oldkey typing %s: Q %s a note: the typing keyboard is not %s" % (who, state, "played" if is_note(q) else "played no", state))
             cannot += 1
             continue
-        for attempt in range(4):
-            reset_hint(); time.sleep(0.5 * attempt)
-            h0 = grab(*hintBox)
-            if not is_note(h0):
-                break
-        p0 = pattern(); m0 = metronome()
-        key("KP_Add"); time.sleep(0.8)
-        h1 = grab(*hintBox); p1 = pattern(); m1 = metronome()
-        save_png(os.path.join(out, "oldkey-%s.png" % state), h1)
-        note = is_note(h1) and not is_note(h0)
-        ok = m0 in ("true", "false") and m1 != m0 and m1 in ("true", "false") and p1 == p0 and not note
-        if m0 not in ("true", "false") or p0 == "?":
-            cannot += 1
-        elif not ok:
-            red += 1
-        say("%s oldkey typing %s: Numpad + with \"+\" saved on the metronome (0.1.35.1's Linux recording) -> metronome %s -> %s (want switched), pattern %s -> %s, %s -> %s"
-            % (who, state, m0, m1, p0 + 1 if isinstance(p0, int) else p0, p1 + 1 if isinstance(p1, int) else p1, "a note played" if note else "no note", "ok" if ok else "RED"))
+        for k, saved in (("KP_Add", "+"), ("KP_1", "1")):
+            for attempt in range(4):
+                reset_hint(); time.sleep(0.5 * attempt)
+                h0 = grab(*hintBox)
+                if not is_note(h0):
+                    break
+            p0 = pattern(); m0 = metronome()
+            key(k); time.sleep(0.8)
+            h1 = grab(*hintBox); p1 = pattern(); m1 = metronome()
+            save_png(os.path.join(out, "oldkey-%s-%s.png" % (state, k)), h1)
+            note = is_note(h1) and not is_note(h0)
+            ok = m0 in ("true", "false") and m1 != m0 and m1 in ("true", "false") and p1 == p0 and not note
+            if m0 not in ("true", "false") or p0 == "?":
+                cannot += 1
+            elif not ok:
+                red += 1
+            say("%s oldkey typing %s: Numpad %s with \"%s\" saved on the metronome (0.1.35.1's Linux recording) -> metronome %s -> %s (want switched), pattern %s -> %s, %s -> %s"
+                % (who, state, saved, saved, m0, m1, p0 + 1 if isinstance(p0, int) else p0, p1 + 1 if isinstance(p1, int) else p1, "a note played" if note else "no note", "ok" if ok else "RED"))
     finish(2 if cannot else 1 if red else 0)
 
 keys = ["KP_5", "KP_Add", "KP_Subtract"] + ["KP_%d" % d for d in range(1, 10)] + ["KP_0", "KP_Multiply", "KP_Divide"]
