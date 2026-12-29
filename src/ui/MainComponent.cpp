@@ -3908,9 +3908,21 @@ bool MainComponent::liveTypingActive() const noexcept
     return typingPiano && layoutStyle == layoutstyle::Style::clipLaunch && typingLayout == keys::typingpiano::pianoLayout();
 }
 
+// Round 193c (JUCE fix 743): the numeric keypad has no key on FL's typing keyboard, so it stays the shortcuts' (Numpad + / -,
+// the next / previous pattern; Numpad 1-9, Select pattern), also where an old key of the user's turns Numpad + into "+"
+static bool isNumpadKey (const juce::KeyPress& key)
+{
+    const auto code = key.getKeyCode();
+    for (const auto pad : { juce::KeyPress::numberPadAdd, juce::KeyPress::numberPadSubtract, juce::KeyPress::numberPadMultiply,
+                            juce::KeyPress::numberPadDivide, juce::KeyPress::numberPadDecimalPoint })
+        if (code == pad)
+            return true;
+    return code >= juce::KeyPress::numberPad0 && code <= juce::KeyPress::numberPad9;
+}
+
 keys::TypingKey MainComponent::typingKey (const juce::KeyPress& key) const
 {
-    if (! typingPiano || ! isPlainKey (chordFromKeyPress (key, focusContext())))
+    if (! typingPiano || isNumpadKey (key) || ! isPlainKey (chordFromKeyPress (key, focusContext())))
         return {};
     if (liveTypingActive()) // round 190yl: Live's Computer MIDI Keyboard in the Clip-launch layout (core/LiveKeys.h)
     {

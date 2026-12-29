@@ -39,7 +39,7 @@ keys::ShortcutSet savedShortcutSet();
 void saveShortcutSet (keys::ShortcutSet set);
 
 // JUCE key event -> LYNX key map chord, as the key map looks it up (a numeric keypad * + - / with KeyMap::numpadFallback:
-// a key the user recorded on the plain character on Windows before 0.1.36 keeps working; Windows only)
+// a key the user recorded on the plain character on Windows or Linux before 0.1.36 keeps working; not on macOS)
 // `focus`: the place that has the keys (Q91: the fallback only weighs that place's actions and the global ones)
 keys::Chord chordFromKeyPress (const juce::KeyPress& key, keys::Context focus);
 // ... the key itself, as the Shortcut manager records it (no fallback)

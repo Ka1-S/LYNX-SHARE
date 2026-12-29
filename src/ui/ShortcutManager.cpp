@@ -34,10 +34,10 @@ void saveShortcutSet (keys::ShortcutSet set)
 
 keys::Chord chordFromKeyPress (const juce::KeyPress& key, keys::Context focus)
 {
-   #if JUCE_WINDOWS
-    // (round 193c) only Windows ever saved a numpad key as the plain character (JUCE 8.0.4 never sent numberPad* there);
-    // on Linux and macOS the numpad always came as itself, and a main '+' bound on a German layout must not take Numpad +.
-    // Q91: looked up in the place that has the keys (its own actions and the global ones)
+   #if JUCE_WINDOWS || JUCE_LINUX || JUCE_BSD
+    // (round 193c) Windows (before JUCE fix 723) and Linux (before fix 743) gave the keypad's * + - / as the main keyboard's
+    // characters, so a key recorded there on Numpad + was saved as "+": it keeps working (macOS always sent the numpad as
+    // itself). Q91: looked up in the place that has the keys (its own actions and the global ones)
     return ui::keytext::map().numpadFallback (recordedChordFromKeyPress (key), focus);
    #else
     juce::ignoreUnused (focus);
@@ -64,6 +64,11 @@ keys::Chord recordedChordFromKeyPress (const juce::KeyPress& key)
         { juce::KeyPress::pageDownKey, keys::pageDown }, { juce::KeyPress::homeKey, keys::home },         { juce::KeyPress::endKey, keys::end },
         { juce::KeyPress::numberPadAdd, keys::numpadPlus }, { juce::KeyPress::numberPadSubtract, keys::numpadMinus },
         { juce::KeyPress::numberPadMultiply, keys::numpadMultiply }, { juce::KeyPress::numberPadDivide, keys::numpadDivide },
+        // (round 193c: the keypad's digits, FL's Select pattern 1-9; their KeyPress codes had no key here, so they did nothing)
+        { juce::KeyPress::numberPad0, keys::numpad0 }, { juce::KeyPress::numberPad1, keys::numpad1 }, { juce::KeyPress::numberPad2, keys::numpad2 },
+        { juce::KeyPress::numberPad3, keys::numpad3 }, { juce::KeyPress::numberPad4, keys::numpad4 }, { juce::KeyPress::numberPad5, keys::numpad5 },
+        { juce::KeyPress::numberPad6, keys::numpad6 }, { juce::KeyPress::numberPad7, keys::numpad7 }, { juce::KeyPress::numberPad8, keys::numpad8 },
+        { juce::KeyPress::numberPad9, keys::numpad9 },
         { juce::KeyPress::F1Key, keys::f1 },   { juce::KeyPress::F2Key, keys::f2 },   { juce::KeyPress::F3Key, keys::f3 },
         { juce::KeyPress::F4Key, keys::f4 },   { juce::KeyPress::F5Key, keys::f5 },   { juce::KeyPress::F6Key, keys::f6 },
         { juce::KeyPress::F7Key, keys::f7 },   { juce::KeyPress::F8Key, keys::f8 },   { juce::KeyPress::F9Key, keys::f9 },

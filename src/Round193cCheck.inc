@@ -629,9 +629,9 @@
 
     // Q91 (192d): a key that reaches a child view of a panel (the Playlist's clip area) goes up to the panel and then to
     // MainComponent, which weighs the numpad fallback by the panel's place. With an old '+' of the user's on the Piano
-    // roll's Zoom in (recorded with Numpad + on Windows before 0.1.36), Numpad + in the Playlist must still be the next
+    // roll's Zoom in (recorded with Numpad + on Windows or Linux before 0.1.36), Numpad + in the Playlist must still be the next
     // pattern. The key goes from the deepest component under the clip area up its parents, as JUCE hands a key on
-    // (the fallback is Windows-only: on Linux and macOS this shows the route, on Windows the place too).
+    // (the fallback runs on Windows and Linux: there this shows the place too; on macOS the route only).
     static void round193cNumpadPlaces (const Check193c& check)
     {
         using namespace lynx;

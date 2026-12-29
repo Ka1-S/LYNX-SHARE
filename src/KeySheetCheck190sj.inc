@@ -58,6 +58,8 @@
                     code = p.juce;
             if (c.key >= keys::f1 && c.key <= keys::f12)
                 code = juce::KeyPress::F1Key + (c.key - keys::f1);
+            if (c.key >= keys::numpad0 && c.key <= keys::numpad9) // (round 193c: the keypad's digits, Select pattern 1-9)
+                code = juce::KeyPress::numberPad0 + (c.key - keys::numpad0);
             const auto mods = ((c.mods & keys::ctrl) ? juce::ModifierKeys::commandModifier : 0) | ((c.mods & keys::shift) ? juce::ModifierKeys::shiftModifier : 0)
                             | ((c.mods & keys::alt) ? juce::ModifierKeys::altModifier : 0);
             const auto character = c.key > ' ' && c.key < 0x7f && (c.mods & (keys::ctrl | keys::alt)) == 0 ? (juce::juce_wchar) c.key : (juce::juce_wchar) 0;
