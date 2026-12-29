@@ -19,7 +19,7 @@ for line in (folder / "first-sound.txt").read_text().splitlines():
     if m and m[1] == "repair" and not m[3].startswith("ok   "):
         bad.append(f"NOT THE SAME FILE: {m[2]}: {m[3][:160]}")
         print(f"FAIL {bad[-1]}")
-    if m:
+    if m and ", rendered ahead:" not in m[3]:  # (that one is forced: 0.1.35.1 was not measured so)
         for v in m[4].split(", "):
             number, *how = v.split()
             first[m[1], m[2], how[0] if how else ""].append(float(number))
