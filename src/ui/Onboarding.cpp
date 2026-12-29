@@ -7,6 +7,24 @@
 #include "ui/I18n.h"
 #include "ui/NativeChild.h"
 #include "ui/OsKeysUi.h"
+#include <cstdlib>
+
+namespace
+{
+// (throw-away trace, round 193d) LYNX_KEY_TRACE=<file>: each key the card and the main window get, with its modifiers and route
+void keyTrace (const juce::String& line)
+{
+    if (const auto* path = std::getenv ("LYNX_KEY_TRACE"); path != nullptr && *path != 0)
+        juce::File (juce::String::fromUTF8 (path)).appendText (juce::Time::getCurrentTime().toString (false, true, true, true) + " " + line + "\n");
+}
+juce::String keyText (const juce::KeyPress& k)
+{
+    const auto m = k.getModifiers();
+    return "'" + k.getTextDescription() + "' code " + juce::String (k.getKeyCode()) + " mods alt " + juce::String ((int) m.isAltDown()) + " ctrl "
+           + juce::String ((int) m.isCtrlDown()) + " shift " + juce::String ((int) m.isShiftDown()) + " cmd " + juce::String ((int) m.isCommandDown())
+           + " | now: alt " + juce::String ((int) juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown());
+}
+} // namespace
 #include "ui/Theme.h"
 
 namespace lynx::onboardui
@@ -574,6 +592,7 @@ public:
         // (round 193d, 197d's Windows pictures) a key the system keeps (Alt+F4, the window manager's own) goes on to the main
         // window as without the card: Alt+F4 quits LYNX (File › Exit) on the first start too; the card stays unanswered and
         // comes back at the next start
+        keyTrace ("card got " + keyText (key) + " reserved " + juce::String ((int) (oskeys::reserved (oskeysui::rawOf (key), oskeys::hostPlatform()) != nullptr)));
         if (oskeys::reserved (oskeysui::rawOf (key), oskeys::hostPlatform()) != nullptr)
             return false;
         card.keyPressed (key);

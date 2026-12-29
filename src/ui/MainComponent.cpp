@@ -23,6 +23,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "ui/UndoNameText.h" // round 190td
 #include "ui/OsKeysUi.h" // round 190uk (issue #378)
+#include <cstdlib> // (throw-away key trace)
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
 #include "ui/ControllerBridge.h"
@@ -3526,8 +3527,24 @@ bool MainComponent::shouldDropFilesWhenDraggedExternally (const juce::DragAndDro
 std::function<void (const juce::KeyPress&)> MainComponent::keySeenForCheck;
 std::function<void()> MainComponent::exitForCheck;
 
+namespace
+{
+void keyTraceMain (const juce::String& line)
+{
+    if (const auto* path = std::getenv ("LYNX_KEY_TRACE"); path != nullptr && *path != 0)
+        juce::File (juce::String::fromUTF8 (path)).appendText (juce::Time::getCurrentTime().toString (false, true, true, true) + " " + line + "\n");
+}
+} // namespace
 bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
+    {
+        std::string act;
+        const auto r = oskeysui::route (key, keyMap, &act);
+        const auto m = key.getModifiers();
+        keyTraceMain ("main got '" + key.getTextDescription() + "' code " + juce::String (key.getKeyCode()) + " alt " + juce::String ((int) m.isAltDown())
+                      + " route " + juce::String (r == oskeysui::Route::normal ? "normal" : r == oskeysui::Route::toAction ? "toAction" : "toSystem")
+                      + " action '" + juce::String (act) + "' modal " + juce::String ((int) modalDialogOpen()));
+    }
     workInput.lastMs = juce::Time::getMillisecondCounterHiRes(); // (issue #498: a key is work too)
     pressedKey = key.getKeyCode(); // (issue #296)
     if (keySeenForCheck != nullptr) // (round 190sj: --keyroute190sjtest reports the keys that arrive)

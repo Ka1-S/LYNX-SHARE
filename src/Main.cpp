@@ -11345,6 +11345,8 @@ public:
 
     void systemRequestedQuit() override
     {
+        if (const auto* path = std::getenv ("LYNX_KEY_TRACE"); path != nullptr && *path != 0) // (throw-away trace, round 193d)
+            juce::File (juce::String::fromUTF8 (path)).appendText (juce::Time::getCurrentTime().toString (false, true, true, true) + " systemRequestedQuit\n");
         if (mainWindow != nullptr)
             // (round 192b: a running export ends first, its box in sight; round 192a: then the windows go, and a save still being written ends)
             mainWindow->confirmDiscard ([] { lynx::stopProgressWindowsThen ([] { juce::JUCEApplication::quit(); }); }, true);

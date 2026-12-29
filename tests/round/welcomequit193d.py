@@ -32,7 +32,7 @@ def start(case):
     for sub in ("home/.config", "profile", "tmp"):
         (d / sub).mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, HOME=str(d / "home"), XDG_CONFIG_HOME=str(d / "home/.config"), LYNX_PROFILE_DIR=str(d / "profile"), TMPDIR=str(d / "tmp"),
-               LYNX_OFFLINE="1", LYNX_NO_FL="1")
+               LYNX_OFFLINE="1", LYNX_NO_FL="1", LYNX_KEY_TRACE=str(folder / f"{case}-keys.txt"))
     p = subprocess.Popen([app], env=env, stdin=subprocess.DEVNULL, stdout=open(folder / f"{case}.log", "wb"), stderr=subprocess.STDOUT, cwd=str(d))
     time.sleep(28)
     run("import", "-window", "root", folder / f"{case}-1-card.png")
@@ -91,6 +91,8 @@ for case in ("altf4", "close", "esc"):
             p.wait(10)
         except Exception:
             p.kill()
+    kt = folder / f"{case}-keys.txt"
+    row["keyTrace"] = kt.read_text(errors="replace").splitlines()[-12:] if kt.exists() else ["(no trace: this build does not write one)"]
     result["cases"][case] = row
     print(f"[{name}] {case}: {row}", flush=True)
 (folder / "result.json").write_text(json.dumps(result, indent=1))
