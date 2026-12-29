@@ -51,6 +51,7 @@ struct StandInState
     juce::CriticalSection lock;
     juce::StringArray plugged;
     juce::String refuses; // a device whose open() fails
+    std::atomic<bool> paced { false }; // round 192e: the devices keep real time (the export row; else they play as fast as rendered)
     juce::String stopsItself; // round 192e: a device that stops by itself 200 blocks after each start (an endpoint invalidated)
     // what the device threads saw since the last reset
     std::atomic<std::int64_t> blocks { 0 }, frames { 0 }, nonFinite { 0 };
@@ -184,8 +185,22 @@ private:
                 }
             }
             juce::Thread::yield();
+            // (round 192e: a paced device waits until the clock has caught up with the frames it played; 192a's reading)
+            if (state.paced.load (std::memory_order_relaxed) && rateNow > 0.0)
+            {
+                if (pacedSince <= 0.0)
+                    pacedSince = juce::Time::getMillisecondCounterHiRes(), pacedFrames = 0;
+                pacedFrames += sizeNow;
+                const auto due = pacedSince + 1000.0 * (double) pacedFrames / rateNow;
+                while (! threadShouldExit() && juce::Time::getMillisecondCounterHiRes() < due)
+                    juce::Thread::sleep (1);
+            }
+            else
+                pacedSince = 0.0;
         }
     }
+    double pacedSince = 0.0;
+    std::int64_t pacedFrames = 0;
 
     const StandIn spec;
     double rateNow = 0.0;
@@ -775,21 +790,24 @@ juce::String AudioEngine::deviceLostSelfTest()
             s.mode = PlayMode::song;
             Clip c;
             c.pattern = 0;
-            c.length = 7200 * ppq; // (an hour at 120 BPM: the stand-in devices play as fast as the engine renders)
+            c.length = 64 * ppq; // (32 s at 120 BPM, played in real time)
             s.playlist.edit().push_back (c);
         });
         run (300, {});
         const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-192e-device-export.wav");
         file.deleteFile();
+        state.paced = true;
         exportopts::Options o;
         auto job = std::make_unique<ExportJob> (engine, o, file);
         std::atomic<bool> done { false };
         juce::String error;
         auto ok = true;
         std::thread worker ([&] { ok = job->run ({}, error); done = true; });
-        // (unplugged as soon as the bounce plays: the stand-ins have no pace of their own, a short song was done before)
+        // (the device keeps real time here: unpaced, the stand-in played the whole song before the unplug came, 192a)
         run (5000, [&] { return engine.isBouncing() && engine.transport.playing.load(); });
-        run (200, {});
+        run (500, {});
+        const auto runningAtUnplug = ! done.load();
+        expect (runningAtUnplug, "the export was over before the unplug: nothing tried");
         type->setPlugged (name(), false);
         const auto ended = run (8000, [&] { return done.load(); });
         if (! ended)
@@ -802,6 +820,7 @@ juce::String AudioEngine::deviceLostSelfTest()
         expect (! ok && error.contains ("audio device"), "the export's answer: " + juce::String (ok ? "ok" : "failed") + " \"" + error + "\"");
         expect (! file.existsAsFile(), "a file was left: " + file.getFullPathName() + " (" + juce::String (file.getSize()) + " bytes)");
         file.deleteFile();
+        state.paced = false;
         type->setPlugged ("Interface", true);
         run (4000, {});
     }
