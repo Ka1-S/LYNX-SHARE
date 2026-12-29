@@ -1,0 +1,86 @@
+# Throw-away (round 192b), never merge: a song exported in real time several times: the same file each time
+name: big200 starts with its effects reset in place (192b)
+on:
+  push:
+    branches: ['wip/192b-playing2']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  build:
+    name: Build for Linux, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix: { what: [repair] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev && break
+            [ $i = 6 ] && exit 1; sleep 30
+          done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: Build
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -j 3
+          cmake --build build --target lynx_tests -- -j 1
+          cp "$(find build -type f -name lynx_tests -perm -u+x | head -1)" build/LYNX_artefacts/Release/
+          ccache --show-stats || true
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-linux-${{ matrix.what }}', retention-days: 5, path: LYNX-linux.tar.gz }
+  playing:
+    needs: build
+    name: Started while the song plays, machine ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: repair }
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-repair, path: before, run-id: 52448263893, github-token: '${{ github.token }}' } # (4467708777: every unit made anew)
+      - run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb xauth \
+            libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          nproc; mkdir -p out songs; for v in before repair; do tar xzf "$v/LYNX-linux.tar.gz" -C "$v"; done
+          app() { find "$PWD/$1" -type f -name LYNX -perm -u+x | head -1; }
+          "$(dirname "$(app repair)")/lynx_tests" --filter effects_are_as_new > out/core.txt 2>&1 && c=0 || c=$?; grep -E "FAILED|checks|take it out|has to say" out/core.txt | tail; "$(dirname "$(app repair)")/lynx_tests" --filter render_ahead_ > out/core2.txt 2>&1 || c=$?; tail -1 out/core2.txt
+          LYNX_PROFILE_DIR="$RUNNER_TEMP/g" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 timeout 900 xvfb-run -a "$(app repair)" --perfgen "$PWD/songs" big.txt big200
+          # every instrument, effect and case of the check itself
+          LYNX_TEST_MODE=1 LYNX_OFFLINE=1 LYNX_PROFILE_DIR="$RUNNER_TEMP/p" timeout 2400 xvfb-run -a "$(app repair)" --exporttwicetest "$PWD/one.txt" > /dev/null 2>&1 || true
+          cp one.txt out/all.txt; grep -E "FAIL|export_twice" one.txt | cut -c1-500 | tail -30; grep -q "^export_twice=OK" one.txt || c=1; rm -f one.txt
+          for i in 1 2 3 4; do for v in before repair repair before; do
+            LYNX_EXPORTTWICE_PROJECT="$PWD/songs/big200.lynx" LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$RUNNER_TEMP/p" timeout 900 xvfb-run -a "$(app $v)" --exporttwicetest "$PWD/one.txt" > /dev/null 2>&1 || true
+            sed "s/^/$v: /" one.txt | tee -a out/rows.txt | grep -E "again|first sound|export_twice" | cut -c1-420; rm -f one.txt
+          done; done
+          g=$(grep -c "^repair: export_twice=OK" out/rows.txt || true); n=$(grep -c "^repair: export_twice=" out/rows.txt || true); echo "the same file every time: $g of $n"
+          [ "$n" = 8 ] && [ "$g" = 8 ] && [ "$c" = 0 ]
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'starts-${{ matrix.n }}', retention-days: 14, path: out/ }
