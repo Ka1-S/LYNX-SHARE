@@ -230,6 +230,7 @@ public:
             l->setFont (theme::font (theme::type::body));
             l->setColour (juce::Label::textColourId, l == &deviceLabel ? cardText() : cardGrey());
             l->setMinimumHorizontalScale (1.0f);
+            l->setBorderSize (juce::BorderSize<int> (0)); // (PR #602 by FKHR26: the row's gaps are setupRows' alone)
             addAndMakeVisible (*l);
         }
         int id = 1;
@@ -479,14 +480,18 @@ private:
         };
         const auto language = labelWidth (languageLabel), sound = labelWidth (soundLabel), device = labelWidth (deviceLabel), scan = labelWidth (scanLabel);
         const auto test = juce::jmax (56, textWidth (testButton));
-        group (language + 150, 0);
+        constexpr int gap = 16; // (PR #602 by FKHR26: one even gap between all the row's parts, the labels without borders)
+        group (language + gap + 150, 0);
         put (languageLabel, language, 0);
+        x += gap;
         put (languageBox, 150, 1);
-        group (sound + device + test, 18);
+        group (sound + gap + device + gap + test, gap);
         put (soundLabel, sound, 0);
-        put (deviceLabel, juce::jmin (device, avail - sound - test), 0); // (a sound card's name longer than the line is cut, nothing else)
+        x += gap;
+        put (deviceLabel, juce::jmax (0, juce::jmin (device, avail - sound - test - 2 * gap)), 0); // (a sound card's name longer than the line is cut, nothing else)
+        x += gap;
         put (testButton, test, 1);
-        group (scan, 14);
+        group (scan, gap);
         put (scanLabel, juce::jmin (scan, avail), 0);
         return y + 28;
     }
