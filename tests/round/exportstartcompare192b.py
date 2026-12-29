@@ -6,7 +6,8 @@
 first-sound.txt: "<old|repair> <song>: ... first sound after 12.3, 9.8 ahead, ... ms" (LYNX --exporttwicetest); "ahead": the units were made before, as with the window
 open; "playing": the same with the song playing. user.txt: the rows of exportstart192b.py. Right (else exit 1): every export is the same file; the medians of the first
 sound (the window open for a while, the same while the song plays, Return at once), of what a user waits after Return, of the window's opening, of the longest wait for an
-answer while it is open and of the whole export of big200 are inside 0.1.35.1's own spread; the peak memory is at most 10 % over 0.1.35.1's."""
+answer while it is open and of the whole export of big200 are inside 0.1.35.1's own spread; the peak memory is at most 10 % over 0.1.35.1's, also
+when the Export window is only opened and closed again, and LYNX's processor time then inside 0.1.35.1's spread."""
 import json, re, sys
 from collections import defaultdict
 from pathlib import Path
@@ -52,7 +53,9 @@ for song in sorted({k[1] for k in first}):
 for (song, k), v in sorted(user.items()):
     if k in ("it plays after s", "Return at once: it plays after s", "the window opens after s", "longest without an answer, the window open, s"):
         judge(f"{song}, {k}", v["released"], v["repair"], "s")
-    if k == "peak memory, MB":  # (the coordinator's limit: 10 %)
+    if k.startswith("window only") and k.endswith("processor, s"):  # (the Export window opened and closed, its switch untouched)
+        judge(f"{song}, {k}", v["released"], v["repair"], "s")
+    if k == "peak memory, MB" or k.startswith("window only") and k.endswith("MB"):  # (the coordinator's limit: 10 %)
         judge(f"{song}, {k}", v["released"], v["repair"], "MB", lambda old: median(old) * 1.1)
 whole = defaultdict(list)  # (exportfreeze192b.py --realtime: Return until the export's box is gone, big200)
 for line in (folder / "whole.txt").read_text(errors="replace").splitlines() if (folder / "whole.txt").exists() else []:
