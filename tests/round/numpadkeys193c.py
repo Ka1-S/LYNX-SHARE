@@ -345,8 +345,12 @@ if mode == "oldkey":
             say("%s oldkey typing %s: Q %s a note: the typing keyboard is not %s" % (who, state, "played" if is_note(q) else "played no", state))
             cannot += 1
             continue
-        reset_hint()
-        h0 = grab(*hintBox); p0 = pattern(); m0 = metronome()
+        for attempt in range(4):
+            reset_hint(); time.sleep(0.5 * attempt)
+            h0 = grab(*hintBox)
+            if not is_note(h0):
+                break
+        p0 = pattern(); m0 = metronome()
         key("KP_Add"); time.sleep(0.8)
         h1 = grab(*hintBox); p1 = pattern(); m1 = metronome()
         save_png(os.path.join(out, "oldkey-%s.png" % state), h1)
@@ -377,8 +381,13 @@ for state in ("on", "off"):
         cannot += 1
         continue
     for k in keys:
-        reset_hint()
-        h0 = grab(*hintBox)
+        # (another hint in the bar before the key, else a note is not told from one before: up to 4 tries, longer each)
+        for attempt in range(4):
+            reset_hint(); time.sleep(0.5 * attempt)
+            h0 = grab(*hintBox)
+            if not is_note(h0):
+                break
+        save_png(os.path.join(out, "%s-%s-before.png" % (state, k)), h0)
         p0 = pattern()
         key(k); time.sleep(0.8)
         h1 = grab(*hintBox)
@@ -396,6 +405,8 @@ for state in ("on", "off"):
         ok = p1 == want and not note and p0 != "?"
         if p0 == "?" or p1 == "?" or is_note(h0):
             cannot += 1
+            say("%s typing %s %s: could not tell (%s)" % (who, state, label.get(k, "Numpad " + k[3:]),
+                                                     "the hint bar still showed a note before the key" if is_note(h0) else "no pattern read"))
         elif not ok:
             red += 1
         say("%s typing %s %s: pattern %s -> %s (want %s), %s -> %s" % (who, state, label.get(k, "Numpad " + k[3:]), p0 + 1 if isinstance(p0, int) else p0,
