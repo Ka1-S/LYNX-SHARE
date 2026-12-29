@@ -59,10 +59,10 @@ menu() { # <display> <item> <item> ...: the main menu bar's first item, then sub
     DISPLAY="$d" xdotool windowactivate --sync "$(main_window "$d")" 2> /dev/null; sleep 0.3
     click_text "$d" "$1" 0 0 900 160 || return 1; sleep 0.8; shift
     while (($# > 1)); do
-        local p; p="$(find_text "$d" "$1")" || { log "menu: no '$1'"; DISPLAY="$d" xdotool key Escape Escape; return 1; }
+        local p; p="$(find_text "$d" "$1" 0 0 1400 1080)" || { log "menu: no '$1'"; DISPLAY="$d" xdotool key Escape Escape; return 1; }
         read -r cx cy _ <<< "$p"; DISPLAY="$d" xdotool mousemove "$cx" "$cy"; sleep 0.9; shift
     done
-    click_text "$d" "$1" || { DISPLAY="$d" xdotool key Escape Escape Escape; return 1; }
+    click_text "$d" "$1" 0 0 1400 1080 || { DISPLAY="$d" xdotool key Escape Escape Escape; return 1; }
 }
 key() { local d="$1"; shift; DISPLAY="$d" xdotool key --delay 60 "$@"; }
 type_text() { DISPLAY="$1" xdotool type --delay 40 "$2"; }
