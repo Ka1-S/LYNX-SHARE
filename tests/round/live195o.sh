@@ -227,9 +227,11 @@ pair_guest() {
     at 120; $SUDO iptables -I "${cut[@]}" && echo "$(now) cut" >> "$OUT/clicks-guest.tsv"                                # P5
     if [[ -n "${LYNX_RUN_AS:-}" ]]; then for pt in "${ports[@]}"; do $SUDO iptables -I INPUT -s "$ip" -p tcp --dport "$pt" -j DROP; done; log "guest cut: ports ${ports[*]}"
     else $SUDO iptables -I INPUT -s "$ip" -j DROP; fi
-    at 140; clicklog "$G" guest T8 44
-    at 160; shot "$G" guest-cut > /dev/null
-    at 170; $SUDO iptables -D "${cut[@]}"; echo "$(now) back" >> "$OUT/clicks-guest.tsv"
+    # (the cut lasts 50 s from when it really began, also when the schedule runs late)
+    local cutat; cutat="$(now)"; base_cut() { python3 -c "import time,sys; d=float(sys.argv[1])+float(sys.argv[2])-time.time(); time.sleep(max(0,d))" "$cutat" "$1"; }
+    base_cut 20; clicklog "$G" guest T8 44
+    base_cut 40; shot "$G" guest-cut > /dev/null
+    base_cut 50; $SUDO iptables -D "${cut[@]}"; echo "$(now) back" >> "$OUT/clicks-guest.tsv"
     if [[ -n "${LYNX_RUN_AS:-}" ]]; then for pt in "${ports[@]}"; do $SUDO iptables -D INPUT -s "$ip" -p tcp --dport "$pt" -j DROP; done
     else $SUDO iptables -D INPUT -s "$ip" -j DROP; fi
     at 265; journals "$gh"; shot "$G" guest-before-end > /dev/null
@@ -298,8 +300,8 @@ pair1) # host and guest on this machine, both over the real relay, the guest as 
        # machines in one run started up to 70 min apart; on one machine the schedule holds and one clock measures both ends)
     id lynxguest > /dev/null 2>&1 || $SUDO useradd -m lynxguest
     export CODE_OUT="$WORK/code.txt" CODE_IN="$WORK/code.txt"
-    ( pair_host || log "FAIL host: stopped early" ) & hostjob=$!
-    ( export LYNX_RUN_AS=lynxguest; pair_guest || log "FAIL guest: stopped early" )
+    ( export DISPLAY="$H"; pair_host || log "FAIL host: stopped early" ) & hostjob=$!
+    ( export DISPLAY="$G" LYNX_RUN_AS=lynxguest; pair_guest || log "FAIL guest: stopped early" )
     wait "$hostjob"
     python3 -I "$here/live195o_report.py" "$OUT" "$OUT" > "$OUT/report.md" 2>&1; cat "$OUT/report.md"
     ;;
