@@ -3,7 +3,7 @@
 Windows with real mouse and keyboard input (SendInput, tools/wininput.py: only on a GitHub-hosted runner). From 197d's
 aiquitwin197d.py (App, quit) and 192b's titlebuttons192b.py (the window's X as Windows places it).
 
-  python welcomequitwin193d.py <repo> <head LYNX.exe> <base LYNX.exe (0.1.35.1)> <out folder>
+  python welcomequitwin193d.py <repo> <head LYNX.exe> <base LYNX.exe (0.1.35.1)> <out folder> [<second base LYNX.exe>]
 
 Rows in <out>/rows.txt, for <b> = base and head, each on a fresh profile without LYNX_TEST_MODE (so the card shows):
   <b>-altf4  Alt+F4 with the card up: exit 0 within 60 s, no crash file
@@ -12,7 +12,11 @@ Rows in <out>/rows.txt, for <b> = base and head, each on a fresh profile without
   <b>-altspace  Alt+Space with the card up: Windows' window menu (a "#32768" menu window of LYNX's) opens, once; Esc closes it
              and the card is still up, unanswered (no onboarding choice), LYNX running
   <b>-altspace-nocard  the same Alt+Space after Esc skipped the card: the window menu opens (both builds: the control)
-The base's rows are the red (0.1.35.1: Alt+F4 did nothing, 197d's run); the head's must all PASS. Exit 0 when they do."""
+  <b>-docked  (the coordinator) the card gone, a plug-in's window docked in the main window (an effect loaded and its editor
+             opened by --demo, the setup only), a real click in it, Alt+F4: LYNX runs on (Alt+F4 there must not quit LYNX)
+Builds: "rel" = 0.1.35.1, "base" = the second base (the welcome-quit head without the Alt+Space fix), "head". Each row is
+judged on its own: the head's rows all PASS; base-altspace FAILs (the fix's red); <b>-docked PASSes on all three; rel-altf4's
+red is printed. Exit 0 when that holds."""
 import ctypes as c, ctypes.wintypes as w, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 
@@ -111,11 +115,11 @@ def close_button(h):
 
 
 class App:
-    def __init__(self, exe, profile):
+    def __init__(self, exe, profile, demo=False):
         self.profile = Path(profile)
         env = {k: v for k, v in os.environ.items() if k not in ("LYNX_OFFLINE", "LYNX_TEST_MODE")}
         env.update({"LYNX_PROFILE_DIR": str(self.profile), "LYNX_NO_FL": "1"})
-        self.proc = subprocess.Popen([exe], env=env, stdin=subprocess.DEVNULL, stdout=open(out / f"{self.profile.name}.out", "ab"), stderr=subprocess.STDOUT)
+        self.proc = subprocess.Popen([exe] + (["--demo"] if demo else []), env=env, stdin=subprocess.DEVNULL, stdout=open(out / f"{self.profile.name}.out", "ab"), stderr=subprocess.STDOUT)
         self.main = until(lambda: next((h for h in windows(self.proc.pid) if "LYNX SHARE" in title(h)), None), 120, 0.5)
         time.sleep(15)  # (the card comes after the window)
 
@@ -196,16 +200,63 @@ def cases(tag, exe, work):
     s.stop()
 
 
+def docked(tag, exe, work):
+    """the card gone, an effect's editor docked in the main window, a real click in it, Alt+F4: LYNX must run on"""
+    sys.path.insert(0, str(repo / "examples"))
+    import remote_control as rc
+    a = App(exe, work / f"{tag}-docked", demo=True)
+    m = None
+    for disc in (a.profile / "control/connection.json", a.profile / "LYNX/control/connection.json"):
+        if until(lambda: disc.exists(), 20):
+            try:
+                m = rc.Client(disc); m.call("ui.window"); break
+            except Exception:
+                m = None
+    if m is None:
+        row(f"{tag}-docked", False, "no remote control"); a.stop(); return
+    try:
+        m.call("ui.welcome", {"choice": "skip"}); time.sleep(2)
+        effects = (m.call("effect.catalog", {"query": ""}) or {}).get("effects", [])
+        effect = next((e for e in effects if e.get("type") != "hosted"), effects[0] if effects else None)
+        i = m.call("session.inspect")
+        m.call("effect.load", {"mixerIndex": 1, "effectId": effect["effectId"], "expectedProjectId": i["project"]["id"],
+                               "expectedEpoch": i["controlEpoch"], "expectedRevision": i["revision"]}, write=True)
+        m.call("ui.editor", {"insert": 1, "slot": 0}); time.sleep(2)
+        ed = m.call("ui.find", {"target": "editor"})
+        r = ed["control"]["screen"]
+    except Exception as e:
+        row(f"{tag}-docked", False, f"no docked editor: {e!r}"[:200]); a.stop(); return
+    a.front(); click(r["x"] + r["width"] // 2, r["y"] + 8); a.picture("1-docked")
+    t0 = time.time(); chord("alt", "f4"); time.sleep(3)
+    a.picture("2-after-altf4")
+    alive = a.proc.poll() is None
+    still = False
+    try:
+        still = bool(m.call("ui.find", {"target": "editor"}).get("found")) if alive else False
+    except Exception:
+        pass
+    row(f"{tag}-docked", alive and not crash_files(a.profile, t0), f"effect {effect.get('name')!r}; editor at {r}; after Alt+F4: LYNX running {alive}, editor still open {still}")
+    a.stop()
+
+
 def main():
     work = Path(tempfile.mkdtemp(prefix="welcomequit193d-"))
-    cases("base", base, work)
-    cases("head", head, work)
+    builds = [("rel", base)] + ([("base", str(Path(sys.argv[5]).resolve()))] if len(sys.argv) > 5 else []) + [("head", head)]
+    for tag, exe in builds:
+        cases(tag, exe, work)
+        docked(tag, exe, work)
     (out / "rows.txt").write_text("\n".join(rows) + "\n", encoding="utf-8")
-    red = any(r.startswith("base-altf4 FAIL") for r in rows) and any(r.startswith("base-altspace FAIL") for r in rows)
+    has = lambda name, verdict: any(r.startswith(name + " " + verdict) for r in rows)  # noqa: E731
     green = all(" PASS " in r for r in rows if r.startswith("head-"))
-    print("the base is red, as it should be" if red else "the base is not red (Alt+F4 and Alt+Space with the card up)")
-    print("welcomequitwin193d=" + ("OK" if red and green else "FAIL"))
-    return 0 if red and green else 1
+    red = has("base-altspace", "FAIL") if len(builds) == 3 else has("rel-altspace", "FAIL")
+    guard = all(has(f"{t}-docked", "PASS") for t, _ in builds)
+    print("the head's rows: " + ("all PASS" if green else "NOT all PASS"))
+    print("Alt+Space with the card up without the fix: " + ("FAIL (red, as it should be)" if red else "NOT red"))
+    print("Alt+F4 in a docked plug-in window: LYNX runs on in " + ("every build" if guard else "NOT every build"))
+    print("0.1.35.1, Alt+F4 with the card up: " + ("FAIL (the old fault)" if has("rel-altf4", "FAIL") else "PASS"))
+    ok = green and red and guard
+    print("welcomequitwin193d=" + ("OK" if ok else "FAIL"))
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
