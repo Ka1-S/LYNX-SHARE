@@ -10551,5 +10551,39 @@
 "Klik kanan sebuah node, pin, atau kabel untuk mendapatkan menu ini.",
 "Output audio tambahan bisa dikirim ke insert mixer lain."
 ]
+},
+"fx-surround-panner": {
+"source": "b518b7f181",
+"intro": "Surround Panner menempatkan sumber suara di sekitar pendengar, pada cincin setinggi telinga dari tata letak 5.1 atau 7.1. Ia menjumlahkan inputnya ke mono dan mengirim satu sinyal per kanal, ke kanal-kanal Master (menu output Master › Channel Master (LYNX) diatur ke 5.1 atau lebih) atau ke deretan insert bed yang dibuat dengan Bed surround (LYNX). Sumber lalu hanya terdengar lewat sinyal-sinyal itu. Jika tidak bisa mengirim, misalnya pada Master stereo, ia melipat sinyal ke stereo di output-nya sendiri, jadi tetap melakukan panning.",
+"controls": [
+[
+"Azimut",
+"Letak suara di sekitar Anda: 0° depan, -90° kiri, +90° kanan, 180° belakang. Radar di kiri menunjukkan posisinya."
+],
+[
+"Sebaran",
+"Menyebarkan suara ke semua speaker di cincin; pada 100 % semuanya memutarnya sama."
+],
+[
+"5.1 / 7.1",
+"Speaker yang diisi panner. Master memerlukan setidaknya sebanyak itu kanal."
+],
+[
+"Kirim ke",
+"Master mengirim sinyal 1 ke kanal 1 Master, sinyal 2 ke kanal 2, dan seterusnya. Insert N mengirim sinyal ke insert N dan insert sesudahnya, satu per kanal, sebelum efek dan fader-nya."
+],
+[
+"LFE",
+"Seberapa banyak suara yang juga masuk ke kanal LFE (subwoofer)."
+],
+[
+"Level",
+"Level setiap sinyal, -24 dB sampai +12 dB."
+]
+],
+"tips": [
+"Untuk bed, gunakan menu sebuah insert › Bed surround (LYNX), lalu atur Kirim ke ke insert pertama bed itu.",
+"Gain bergeser halus dari satu blok audio ke blok berikutnya, jadi mengotomasi Azimut memutar suara tanpa klik."
+]
 }
 }

@@ -8,7 +8,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 Touch mode, dokunmatik ekranlı dizüstü bilgisayarlar ve tabletler için yapılmıştır. Fare eskisi gibi çalışmaya devam eder.
 
-1. LYNX SHARE bir parmağı ilk kez gördüğünde `Dokunmatik modu aç` önerir. Simple düzeninde `Görünüm › Dokunmatik mod` ya da `Seçenekler › LYNX ekstraları...` içindeki anahtarı da kullanabilirsiniz.
+1. LYNX SHARE bir parmağı ilk kez gördüğünde `Dokunmatik modu aç` önerir. Basit iş akışında `Görünüm › Dokunmatik mod` ya da `Seçenekler › LYNX ekstraları...` içindeki anahtarı da kullanabilirsiniz.
 2. Parmaklarınızı kullanın.
 
 | Hareket | Ne yapar |
@@ -20,7 +20,7 @@ Touch mode, dokunmatik ekranlı dizüstü bilgisayarlar ve tabletler için yapı
 | Birlikte hareket eden iki parmak | Zaman çizelgesini ve editörü kaydırır |
 | Çimdikleme (pinch) | Zaman çizelgesini ve editörü yakınlaştırır |
 
-[Simple düzeninde](/wiki/simple-layout/) Touch mode ayrıca kontrolleri parmak boyutuna getirir (`Görünüm` menüsündeki `Büyük denetimler (dokunmatik boyut)` ile aynı). İki parmakla kaydırma ve pinch yalnızca Simple düzeninde çalışır. Diğer düzenlerde dokunma, sürükleme ve uzun basma elde edersiniz.
+[Basit iş akışında](/wiki/simple-layout/) Touch mode ayrıca kontrolleri parmak boyutuna getirir (`Görünüm` menüsündeki `Büyük denetimler (dokunmatik boyut)` ile aynı). İki parmakla kaydırma ve pinch yalnızca Basit iş akışında çalışır. Diğer düzenlerde dokunma, sürükleme ve uzun basma elde edersiniz.
 
 Parmakla nota çalmak için [MIDI kontrolcüleri](/wiki/midi-controllers/) sayfasındaki dokunmatik klavyeye bakın.
 
@@ -60,6 +60,6 @@ Bağlantı, diğer her [MIDI controller bağlantısı](/wiki/midi-controllers/) 
 
 ## İlgili sayfalar
 
-- [Simple düzeni](/wiki/simple-layout/)
+- [Basit iş akışı](/wiki/simple-layout/)
 - [MIDI kontrolcüleri](/wiki/midi-controllers/)
 - [Ayarlar](/wiki/settings/)

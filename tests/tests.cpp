@@ -18692,6 +18692,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Meter193dTests.inc" // round 193d (issue #504): the grid of a time signature and its changes
 #include "Round193bTests.inc" // round 193b: #563 the track's rename action, #566 the title, #557 one icon for the pair, #559 the marks of the I/O column
 #include "Round193b2Tests.inc" // round 193b, second part: #576 the updated AppImage in the old one's place
+#include "Round194tTests.inc" // round 194t: #563 / #557 a pattern's rename follows to its track
 #include "WindowSizeLimits193bTests.inc" // round 193b (issue #581): the size limits LYNX tells an X11 window manager fit X11's own at every scale
 #include "DamagedFiles192dTests.inc" // round 192d: a damaged file for each repair of the readers
 #include "DamagedPlay192dTests.inc" // round 192d: the damaged plug-in states play without a crash or a hang

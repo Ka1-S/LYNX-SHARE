@@ -89,7 +89,7 @@ A step is the main snap of the toolbar, as in FL Studio. Choose `1/16` and each 
 
 ### What is not there yet
 
-- You cannot enter a rest. FL Studio's numpad keys that skip a step or go back one are not in LYNX SHARE yet. To leave a gap, switch step edit off, click the ruler to move the position, and switch it back on.
+- To enter a rest, press `Numpad *`: it skips a step. `Numpad /` goes back one step. As in FL Studio, both work while the transport is stopped.
 - There are no keys for note length or ties. Change a note's length afterwards in the Piano roll.
 
 See also [Recording notes](/wiki/recording/#recording-notes).

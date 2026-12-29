@@ -219,5 +219,6 @@
 "c.fx-soundboard": "Rezonanslı gövde: giriş; kiriş, marimba çubuğu, tel, zar, plaka, boru veya tüp gibi dizilmiş akortlu modlardan oluşan bir bankayı çınlatır.",
 "c.fx-platter": "Plak aşınması efekti: girişin iki bandında iğne izleme hatası ve pinch bozulması, ayrıca yüzey çıtırtısı.",
 "c.fx-timeprism": "Spektral delay ve freezer: her frekansın kendi delay süresi vardır; tilt, spray, shift, feedback ve sesi tutan bir freezer ile.",
-"c.fx-harmonia": "Spektral rezonatör: giriş, seçilen bir frekansın 256'ya kadar partiyelini uyarır; stretch, shift, damping, modülasyon ve unison ile."
+"c.fx-harmonia": "Spektral rezonatör: giriş, seçilen bir frekansın 256'ya kadar partiyelini uyarır; stretch, shift, damping, modülasyon ve unison ile.",
+"c.fx-surround-panner": "Bir sesi 5.1 veya 7.1 hoparlör halkasına yerleştirir ve her kanal için bir sinyali surround Master'a ya da bir insert grubuna gönderir; Yayılım ve bir LFE gönderimi vardır."
 }

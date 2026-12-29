@@ -30,7 +30,7 @@ Un progetto aperto dal formato di un altro programma è un'importazione. `File �
 | `.mid`, `.midi` | `File › Apri...` crea un nuovo progetto. `File › Importa › File MIDI...` e il Piano Roll importano in quello corrente | `File › Esporta › File MIDI...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `File › Apri...` | No | Moduli tracker (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Gli strumenti diventano canali Sampler con i loro campioni, il brano diventa clip di pattern con i suoi cambi di tempo, e `Vista › Tracker` modifica le note. Parziale: effetti come slide, vibrato e arpeggi, inviluppi e cambi di volume su una nota che suona sono elencati nel rapporto di importazione |
 | `.wav` | Come sample o come clip audio. I suoi cue point e le sue regioni appaiono come bandierine sulla clip, e `Copia i marker del file nella Playlist` nel menu della clip li trasforma in marcatori del brano | `File › Esporta › File Wave...`, 16 bit, 24 bit o 32 bit float | Dither, informazioni di tempo, marcatori di loop e marcatori della Playlist opzionali |
-| `.mp3` | Come sample o come clip audio | `File › Esporta › File MP3...` | Bitrate costante |
+| `.mp3` | Come sample o come clip audio | `File › Esporta › File MP3...` | Bitrate costante, o variabile (VBR, qualità da 0 a 9) |
 | `.ogg` | Come sample o come clip audio | `File › Esporta › File OGG...` | |
 | `.flac` | Come sample o come clip audio | `File › Esporta › File FLAC...`, compressione da 0 a 8 | Senza perdita a ogni livello |
 | `.aif`, `.aiff` | Come sample o come clip audio | `File › Esporta › File AIFF...`, 16 bit o 24 bit | |
@@ -38,9 +38,12 @@ Un progetto aperto dal formato di un altro programma è un'importazione. `File �
 | `.wv` | Come sample | No | Sample WavPack, come distribuiti nei pacchetti di FL Studio |
 | `.opus`, `.webm`, `.weba`, `.mka` | Come sample o clip audio | No | Opus (Ogg Opus, anche dentro `.ogg`) e audio WebM / Matroska con Opus o Vorbis, letti da LYNX SHARE stesso su ogni sistema (senza ffmpeg). Un `.webm` o `.mkv` con una traccia video si apre invece come video |
 | `.sf2`, `.sf3` | Suonati da LYNX Soundfont. Un preset si apre anche come programma DirectWave: `Apri in DirectWave` o `Invia al DirectWave selezionato` nel Browser, o `Apri programma / bank...` di DirectWave | No | SoundFont. Come programma DirectWave, zone, loop, accordatura, inviluppo del volume, filtro, inviluppo di modulazione e vibrato vengono riportati sui controlli di DirectWave |
+| `.sfz` | Doppio clic nel Browser, un trascinamento sul Channel Rack, o `Apri programma / bank...` di DirectWave | No | Strumenti SFZ con i sample che il file nomina (suonati da LYNX Soundfont) |
 | `.dwp`, `.dwb` | Doppio clic nel Browser, un trascinamento sul Channel Rack, o `Apri programma / bank...` di DirectWave | Salvataggio di programmi e banchi di DirectWave | Programmi e banchi di DirectWave. I sample vengono cercati dove li cerca DirectWave |
 | `.gig` | Come canale DirectWave | No | Strumenti GigaStudio: livelli di velocity, round robin, sample di release, keyswitch, loop, accordatura, inviluppo dell'ampli e sample compressi. Filtri, LFO e crossfade sono elencati nel report di importazione |
 | `.nki` | Come canale DirectWave, o `Apri programma / bank...` di DirectWave | No | Strumenti Kontakt non protetti (da Kontakt 1 a 8): zone, loop, accordatura, round robin, gruppi di release e di keyswitch. Uno strumento con script porta i suoi sample e la sua mappatura. Le librerie protette vengono rifiutate e mai decifrate: per quelle, carica Kontakt come plugin |
+| `.exs` | Doppio clic nel Browser, un trascinamento sul Channel Rack, o `Apri programma / bank...` di DirectWave | No | Strumenti EXS24 / Sampler di Logic |
+| `.dspreset` | Doppio clic nel Browser, un trascinamento sul Channel Rack, o `Apri programma / bank...` di DirectWave | No | Preset di Decent Sampler |
 | `.ncw` | Come sample o come clip audio | No | Sample compressi di Kontakt |
 | `.fst` | Dal Browser | No | Preset di un plugin nativo di FL Studio. Solo per i plugin per cui LYNX SHARE ha un motore |
 | `.fsc` | Piano Roll ed editor degli eventi | Piano Roll ed editor degli eventi | File di partitura e automazione di FL Studio |

@@ -34,7 +34,7 @@ LYNX SHARE zostawia klawisze macOS, GNOME i KDE Plasma systemowi. Gdy system zaj
 | `Space` | Odtwarza albo zatrzymuje i wraca tam, gdzie odtwarzanie się zaczęło |
 | `Ctrl+Space` | Odtwarza lub pauzuje |
 | `Shift+Space` | Odtwarza albo zatrzymuje na początku utworu lub patternu |
-| `L` | Przełącza między trybem Pattern a trybem Song |
+| `L`, `Ctrl+L` | Przełącza między trybem Pattern a trybem Song (Ctrl+L jak w FL Studio; Channel Rack, Piano Roll i Mixer używają Ctrl+L do własnego polecenia) |
 | `R` | Włącza lub wyłącza nagrywanie |
 | `Shift+R` | Nagrywa audio od razu: uzbraja zaznaczony insert i nagrywa |
 | `Ctrl+M` | Włącza lub wyłącza metronom |

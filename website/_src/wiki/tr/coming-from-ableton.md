@@ -2,15 +2,15 @@
 source: 619d0ae31a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-![Clip-launch düzeni: Playlist'in yanında sahneli bir klip gridi](/assets/img/cliplaunch.webp)
+![Klip başlatma iş akışı: Playlist'in yanında sahneli bir klip gridi](/assets/img/cliplaunch.webp)
 
-LYNX SHARE Pattern düzeniyle açılır: bir Channel Rack, pattern'ler ve bir Playlist. Clip-launch düzeni isteğe bağlıdır ve Playlist'in yanına sahneli bir klip gridi ekler. LYNX SHARE `.als` set'lerini okur ve yazar. Ableton ile bağlantısı yoktur.
+LYNX SHARE Pattern iş akışıyla açılır: bir Channel Rack, pattern'ler ve bir Playlist. Klip başlatma iş akışı isteğe bağlıdır ve Playlist'in yanına sahneli bir klip gridi ekler. LYNX SHARE `.als` set'lerini okur ve yazar. Ableton ile bağlantısı yoktur.
 
 Bu sayfa Bitwig Studio kullanıcıları için de geçerlidir: klip gridi aynı şekilde çalışır ve Bitwig'in DAWproject dosyaları (`.dawproject`) `Dosya › Aç...` ile açılır, `Dosya › Dışa aktar › DAWproject (.dawproject)...` ile yazılır.
 
 ## İlk adımlarınız
 
-1. **Düzeni seçin.** LYNX SHARE ilk açıldığında bir karşılama kartı nereden geldiğinizi sorar. `Ableton Live veya Bitwig` düğmesine tıklayın: Clip-launch düzeni açılır. Daha sonra `Görünüm › Yerleşim › Klip başlatma (Ableton Live)` istediğiniz zaman ona geçirir.
+1. **Düzeni seçin.** LYNX SHARE ilk açıldığında bir karşılama kartı nereden geldiğinizi sorar. `Ableton Live veya Bitwig` düğmesine tıklayın: Klip başlatma iş akışı açılır. Daha sonra `Görünüm › Yerleşim › Klip başlatma (Ableton Live)` istediğiniz zaman ona geçirir.
 2. **Bir slotu doldurun.** Browser'dan bir sample'ı veya pattern'i bir slota sürükleyin ya da boş bir slota sağ tıklayıp `Buraya bir pattern koy` seçeneğini seçin.
 3. **Başlatın.** Bir klibin solundaki üçgene ya da tüm satırı başlatmak için `Sahneler` sütunundaki bir sahnenin üçgenine tıklayın. Ya da `.als` set'lerinizden birini açın (aşağıda).
 
@@ -19,7 +19,7 @@ Live'dan farklı olanlar:
 - Playlist aranjmandır ve izleri gridin sütunlarıdır. Bir klip başlatmış iz, `Playlist'e dön` düğmesine basana kadar gridde kalır.
 - Grid dışında tuşlar FL Studio'yu izler. `Ctrl+Z` bir adımı geri alır, tekrar basılırsa yineler.
 - Live'ın kendi cihazlarından yalnızca bazıları dönüştürülür (bkz. Bilmekte fayda var). Üçüncü taraf plugin'ler durumlarıyla birlikte gelir.
-- Pattern düzeni, yani FL Studio'nun Channel Rack ve pattern'lerle çalışma biçimi, aynı proje üzerinde çalışır.
+- Pattern iş akışı, yani FL Studio'nun Channel Rack ve pattern'lerle çalışma biçimi, aynı proje üzerinde çalışır.
 
 ## Bir Live set'i açma
 
@@ -34,7 +34,7 @@ Live'dan farklı olanlar:
 
 | Live'da | LYNX SHARE'de |
 |---|---|
-| Session görünümü | Clip-launch düzeninin klip gridi |
+| Session görünümü | Klip başlatma iş akışının klip gridi |
 | Arrangement görünümü | Playlist |
 | İzler | Playlist izleri; klip gridinin sütunlarıdır |
 | Sahneler | Sahneler, klip gridinin satırları. Bir sahne, başlatıldığında tempoyu ayarlayabilir |
@@ -43,7 +43,7 @@ Live'dan farklı olanlar:
 | Follow action'lar | Her biri için bir olasılıkla A eylemi ve B eylemi |
 | Klip durdurma düğmeleri | Boş bir slotta durdurma düğmesi olabilir |
 | Back to Arrangement | `Playlist'e dön` |
-| Warp modları | Clip-launch düzeninin klip görünümünde `Vuruş`, `Tonlar`, `Doku`, `Re-Pitch`, `Karmaşık` ve `Complex Pro`; bkz. [Stretch ve warp modları](/wiki/stretch-and-warp-modes/) |
+| Warp modları | Klip başlatma iş akışının klip görünümünde `Vuruş`, `Tonlar`, `Doku`, `Re-Pitch`, `Karmaşık` ve `Complex Pro`; bkz. [Stretch ve warp modları](/wiki/stretch-and-warp-modes/) |
 | Simpler, Sampler ve drum rack'ler | LYNX SHARE sampler'ları |
 | `.als` set'i | `.lynx` proje dosyası |
 
@@ -59,7 +59,7 @@ Bir slot bir pattern klibi ya da bir ses klibi tutar.
 
 Follow action'lar, klibin belirli sayıda ölçüsünden veya geçişinden sonra çalışır. Eylemler şunlardır: `Eylem yok`, `Durdur`, `Yeniden çal`, `Önceki`, `Sonraki`, `İlk`, `Son`, `Herhangi` ve `Diğer`. Bir anahtar, follow action'ları tüm grid için açar veya kapatır.
 
-Birkaç klip seçin ve menülerinde `Takip eylemi zinciri oluştur` seçeneğini seçin (`Ctrl+Shift+Enter`), tıpkı Live'daki gibi: her klip bir kez çalar ve sonrakine geçer, sonuncusu ilkine geri atlar. Clip-launch düzeninin gridine veya Playlist'ine bırakılan ses projenin temposuna warp edilir (LYNX extras içinde `Clip-launch düzeninde bırakılan ses tempoyu izler`).
+Birkaç klip seçin ve menülerinde `Takip eylemi zinciri oluştur` seçeneğini seçin (`Ctrl+Shift+Enter`), tıpkı Live'daki gibi: her klip bir kez çalar ve sonrakine geçer, sonuncusu ilkine geri atlar. Klip başlatma iş akışının gridine veya Playlist'ine bırakılan ses projenin temposuna warp edilir (LYNX extras içinde `Klip başlatma iş akışında bırakılan ses tempoyu izler`).
 
 ## Bir .als'den neler içe aktarılır
 

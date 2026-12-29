@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![위쪽에 페이지 탭이 늘어선 설정 창의 일반 페이지](/assets/img/wiki/settings-general.webp)
 
-설정 창에는 오디오, MIDI, 일반, 테마, 파일, LYNX extras, 프로젝트, 정보의 여덟 페이지가 있습니다. 앞의 여섯은 프로그램에 속합니다. 프로젝트와 정보는 열려 있는 프로젝트에 속하며 프로젝트와 함께 저장됩니다. 각 페이지는 `옵션` 메뉴 맨 위에 자기 항목이 있습니다.
+설정 창에는 아홉 페이지가 있습니다. FL Studio 순서대로 MIDI, 오디오, 일반, 파일, 테마, 프로젝트, 정보가 있고, 그다음 LYNX SHARE 자체 페이지인 Ableton Link와 LYNX extras가 있습니다. Downloader가 있는 빌드에는 Downloader 페이지가 더해집니다. 프로젝트와 정보는 열려 있는 프로젝트에 속하며 프로젝트와 함께 저장되고, 나머지 페이지는 프로그램에 속합니다. 각 페이지는 `옵션` 메뉴 맨 위에 자기 항목이 있습니다.
 
 ## 설정 바꾸기
 

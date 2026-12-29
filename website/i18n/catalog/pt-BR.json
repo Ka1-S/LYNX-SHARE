@@ -219,5 +219,6 @@
 "c.fx-soundboard": "Corpo ressonante: a entrada faz soar um banco de modos afinados dispostos como uma viga, barra de marimba, corda, membrana, placa, tubo aberto ou tubo.",
 "c.fx-platter": "Efeito de desgaste de disco: erro de rastreamento da agulha e distorção de pinch em duas bandas da entrada, mais chiado da superfície.",
 "c.fx-timeprism": "Delay e freezer espectral: cada frequência recebe seu próprio tempo de delay, com tilt, spray, shift, feedback e um freezer que segura o som.",
-"c.fx-harmonia": "Ressonador espectral: a entrada excita até 256 parciais de uma frequência escolhida, com stretch, shift, damping, modulação e unison."
+"c.fx-harmonia": "Ressonador espectral: a entrada excita até 256 parciais de uma frequência escolhida, com stretch, shift, damping, modulação e unison.",
+"c.fx-surround-panner": "Posiciona um som num anel de alto-falantes 5.1 ou 7.1 e envia um sinal por canal a um Master surround ou a um conjunto de inserts, com Espalhamento e um envio de LFE."
 }

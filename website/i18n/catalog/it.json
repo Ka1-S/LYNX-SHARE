@@ -219,5 +219,6 @@
 "c.fx-soundboard": "Corpo risonante: l'ingresso fa suonare un banco di modi accordati disposti come una trave, una barra di marimba, una corda, una membrana, una piastra, una canna o un tubo.",
 "c.fx-platter": "Effetto di usura del disco: errore di tracciamento della puntina e distorsione di pinch su due bande dell'ingresso, più crepitio di superficie.",
 "c.fx-timeprism": "Delay e freezer spettrale: ogni frequenza ha il proprio tempo di delay, con tilt, spray, shift, feedback e un freezer che trattiene il suono.",
-"c.fx-harmonia": "Risonatore spettrale: l'ingresso eccita fino a 256 parziali di una frequenza scelta, con stretch, shift, damping, modulazione e unison."
+"c.fx-harmonia": "Risonatore spettrale: l'ingresso eccita fino a 256 parziali di una frequenza scelta, con stretch, shift, damping, modulazione e unison.",
+"c.fx-surround-panner": "Colloca un suono su un anello di diffusori 5.1 o 7.1 e invia un segnale per canale a un Master surround o a un gruppo di insert, con Distribuzione e una mandata LFE."
 }

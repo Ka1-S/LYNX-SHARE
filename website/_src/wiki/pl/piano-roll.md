@@ -87,7 +87,7 @@ Krok to główne przyciąganie paska narzędzi, jak w FL Studio. Wybierz `1/16`,
 
 ### Czego jeszcze nie ma
 
-- Nie możesz wpisać pauzy. Klawiszy numerycznych FL Studio, które pomijają krok lub cofają o jeden, nie ma jeszcze w LYNX SHARE. Żeby zostawić przerwę, wyłącz step edit, kliknij linijkę, żeby przesunąć pozycję, i włącz go z powrotem.
+- Żeby wpisać pauzę, naciśnij `Numpad *`: pomija krok. `Numpad /` cofa o jeden krok. Jak w FL Studio, oba działają, gdy transport jest zatrzymany.
 - Nie ma klawiszy do długości nuty ani przewiązek. Długość nuty zmień potem w Piano Rollu.
 
 Zobacz też [Nagrywanie nut](/wiki/recording/#recording-notes).

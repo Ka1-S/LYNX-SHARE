@@ -78,6 +78,10 @@ def problems(english, text):
         out.append("trailing space lost")
     if english.endswith("...") and not (text.endswith("...") or text.endswith("…")):
         out.append("trailing ... lost")
+    # QUEUE-0.1.37 Q81 (round 194t): a value starting with "@" shows a context key as text ("@color after change: New" in
+    # 0.1.32 to 0.1.34); trc() strips the "@context: " part only from the key itself
+    if text.startswith("@"):
+        out.append('value starts with "@" (a context key shown as text)')
     return out
 
 
@@ -419,7 +423,13 @@ if __name__ == "__main__":
         cmd_pending()
     elif a[0] == "lint":
         langs = list(LANGUAGES) if a[1] == "all" else [a[1]]
-        sys.exit(1 if sum(cmd_lint(l) for l in langs) else 0)
+        bad = sum(cmd_lint(l) for l in langs)
+        if a[1] == "all":  # (Q81: the English display table too: no value may start with "@")
+            shown = [k for k, v in table(i18n / "en" / "display.txt").items() if v.startswith("@")]
+            for k in shown:
+                print(f'en/display.txt: value starts with "@": "{escape(k)[:90]}"')
+            bad += len(shown)
+        sys.exit(1 if bad else 0)
     elif a[0] == "terms":
         sys.exit(cmd_terms(a[1:]))
     else:

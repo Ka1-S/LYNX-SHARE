@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La página General de la ventana Configuración, con las pestañas de página arriba](/assets/img/wiki/settings-general.webp)
 
-La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archivos, LYNX extras, Proyecto e Información. Las seis primeras pertenecen al programa. Proyecto e Información pertenecen al proyecto abierto y se guardan con él. Cada página tiene su propia entrada al principio del menú `Opciones`.
+La ventana Configuración tiene nueve páginas: MIDI, Audio, General, Archivos, Tema, Proyecto e Información en el orden de FL Studio, y después las propias Ableton Link y LYNX extras. Una versión con el Downloader añade la página Downloader. Proyecto e Información pertenecen al proyecto abierto y se guardan con él; las demás páginas pertenecen al programa. Cada página tiene su propia entrada al principio del menú `Opciones`.
 
 ## Cambiar un ajuste
 

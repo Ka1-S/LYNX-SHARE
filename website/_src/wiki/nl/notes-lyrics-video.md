@@ -13,7 +13,7 @@ Open het notitievenster via het menu `Beeld`. Het vak bovenaan kiest waar de not
 
 ## Songtekst
 
-`Beeld › Songtekst` opent een paneel voor de songtekst, met secties en een woordtelling. In de Simple-indeling opent de knop `Songtekst` in de titelbalk van de tijdlijn het. Laat het open tijdens het opnemen, dan heb je de tekst voor je.
+`Beeld › Songtekst` opent een paneel voor de songtekst, met secties en een woordtelling. In de Eenvoudige lay-out opent de knop `Songtekst` in de titelbalk van de tijdlijn het. Laat het open tijdens het opnemen, dan heb je de tekst voor je.
 
 ## Video
 

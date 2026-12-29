@@ -64,7 +64,7 @@ Bir Live seti açtığınızda Session klipleri ve sahneleri, başlatma ayarlar�
 
 ## Basit iş akışı
 
-`Görünüm › Yerleşim › Basit (BandLab)`, BandLab ve FL Studio Mobile tarzında, izlerin ve zaman çizelgesinin olduğu tek bir penceredir ve ilk şarkı için uygundur. `Görünüm › İz paneli`, zaman çizelgesinin altında seçili iz için `Efektler`, `Enstrüman`, `Klavye` ve `Editör` sekmeleri olan bir dock gösterir. Bu iş akışında `Yardım` menüsünde `İlk şarkı turu` ve yedi adımlı bir ilk şarkı, bir demo şarkı veya boş bir proje sunan `Karşılama ekranı...` bulunur. Bkz. [Basit düzen](/wiki/simple-layout/).
+`Görünüm › Yerleşim › Basit (BandLab)`, BandLab ve FL Studio Mobile tarzında, izlerin ve zaman çizelgesinin olduğu tek bir penceredir ve ilk şarkı için uygundur. `Görünüm › İz paneli`, zaman çizelgesinin altında seçili iz için `Efektler`, `Enstrüman`, `Klavye` ve `Editör` sekmeleri olan bir dock gösterir. Bu iş akışında `Yardım` menüsünde `İlk şarkı turu` ve yedi adımlı bir ilk şarkı, bir demo şarkı veya boş bir proje sunan `Karşılama ekranı...` bulunur. Bkz. [Basit iş akışı](/wiki/simple-layout/).
 
 `Görünüm` menüsündeki `Söz`, `Notalar` ve `Referans eşleme...` ile bir Mixer insert'inin menüsündeki `Temiz ses` her düzende vardır. Basit iş akışında `Temiz ses` bir izin menüsünde de bulunur.
 

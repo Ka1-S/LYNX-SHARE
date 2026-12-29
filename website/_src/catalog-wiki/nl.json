@@ -10551,5 +10551,39 @@
 "Klik met rechts op een node, een pin of een kabel voor deze menu's.",
 "Extra audio-uitgangen kunnen naar andere mixer-inserts gaan."
 ]
+},
+"fx-surround-panner": {
+"source": "b518b7f181",
+"intro": "Surround Panner plaatst een bron rond de luisteraar, op de ring op oorhoogte van een 5.1- of 7.1-indeling. Hij telt zijn ingang op tot mono en stuurt per kanaal één signaal, naar de kanalen van de Master (het uitgangsmenu van de Master › Masterkanalen (LYNX) op 5.1 of meer) of naar een reeks bed-inserts gemaakt met Surround-bed (LYNX). De bron is dan alleen via die signalen te horen. Kan hij niet sturen, bijvoorbeeld bij een stereo-Master, dan vouwt hij de signalen in zijn eigen uitgang terug naar stereo, zodat hij blijft pannen.",
+"controls": [
+[
+"Azimut",
+"Waar het geluid rond je staat: 0° is voor, -90° links, +90° rechts, 180° achter. De radar links toont de positie."
+],
+[
+"Spreiding",
+"Verdeelt het geluid over alle luidsprekers van de ring; op 100 % spelen ze het allemaal gelijk."
+],
+[
+"5.1 / 7.1",
+"De luidsprekers die de panner voedt. De Master heeft minstens zoveel kanalen nodig."
+],
+[
+"Sturen naar",
+"Master stuurt signaal 1 naar Master-kanaal 1, signaal 2 naar kanaal 2 enzovoort. Insert N stuurt de signalen naar insert N en de inserts erna, één per kanaal, vóór hun effecten en faders."
+],
+[
+"LFE",
+"Hoeveel van het geluid ook naar het LFE-kanaal (subwoofer) gaat."
+],
+[
+"Niveau",
+"Het niveau van elk signaal, -24 dB tot +12 dB."
+]
+],
+"tips": [
+"Gebruik voor een bed het menu van een insert › Surround-bed (LYNX) en zet daarna Sturen naar op de eerste insert van het bed.",
+"De gains glijden van het ene audioblok naar het volgende, dus automatisering van de Azimut draait het geluid rond zonder klikken."
+]
 }
 }

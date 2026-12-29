@@ -151,7 +151,7 @@ Wanneer je een externe ingang kiest voor een insert die ook andere audio opneemt
 - De limiet is 500 inserts per project en tot 25 effectslots per insert (in FL Studio zijn het er standaard 10). `.flp`- en `.flm`-bestanden bevatten de 10 slots van FL; een `.flp`-export vermeldt effecten na slot 10 als weggelaten.
 - `Aantal effectslots op nieuwe mixertracks`, in `Opties › Algemene instellingen`, bepaalt met hoeveel slots (1 tot 25, standaard 10) de inserts beginnen die je toevoegt.
 - De opname van Edison wordt bewaard als WAV-bestand in de map van het project, niet in het projectbestand zelf.
-- De Sessiemixer onder het clipraster hoort alleen bij de Clip-launch-lay-out. Hij toont dezelfde inserts als deze Mixer. Zie [Lay-outs](/wiki/layouts/).
+- De Sessiemixer onder het clipraster hoort alleen bij de Clipstart-lay-out. Hij toont dezelfde inserts als deze Mixer. Zie [Lay-outs](/wiki/layouts/).
 
 ## Gerelateerd
 

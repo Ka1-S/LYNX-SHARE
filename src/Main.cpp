@@ -28,6 +28,8 @@
 #include "engine/AraHost.h"
 #include "engine/FileSort.h"
 #include "platform/Paths.h"
+#include "core/StepText.h" // QUEUE-0.1.37 Q98 (round 194t)
+#include "core/ContextKey.h" // round 194t (Round193b2Check.inc)
 #include "core/Utf8Path.h"
 #include "core/PluginTitle.h" // round 190zs (src/Issues190zsCheck.inc, #521 / #522)
 #if JUCE_LINUX // round 191c (src/Issues191cCheck.inc, #530): JUCE fix 421's stand-in display list
@@ -1047,6 +1049,15 @@ juce::String collectUncleanSessions (const juce::File& folder = sessionsFolder()
         }
     }
     return lastStep;
+}
+
+// QUEUE-0.1.37 Q98 (round 194t; core/StepText.h): the last step in the notice's language; an unknown one stays as written
+juce::String translatedStep (const juce::String& step)
+{
+    const auto parts = lynx::steptext::split (step.toStdString());
+    if (parts.format == nullptr)
+        return step;
+    return parts.name.empty() ? lynx::tr (parts.format) : lynx::tr (parts.format, { lynx::utf8text::toJuce (parts.name) });
 }
 } // namespace
 
@@ -10934,7 +10945,7 @@ public:
                                        "autosave folder; details in crash-history.log.")
                            : lynx::tr ("The last session ended without closing normally. Last step: {0}. Backup copies of your project are in "
                                        "LYNX SHARE's autosave folder; details in crash-history.log.",
-                                       { uncleanLastStep });
+                                       { translatedStep (uncleanLastStep) }); // (QUEUE-0.1.37 Q98, round 194t)
         uncleanLastStep.clear();
         bool explained = lynx::startupguard::active() || uncleanDevice.isNotEmpty() || lynx::uncleansession::toldByLastStep (uncleanStepList());
         if (lynx::startupguard::active()) // issue #433 (round 190vu): it stopped before its start finished

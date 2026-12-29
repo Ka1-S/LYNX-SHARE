@@ -10551,5 +10551,39 @@
 "Haz clic derecho en un nodo, un pin o un cable para ver estos menús.",
 "Las salidas de audio adicionales pueden ir a otros inserts del Mixer."
 ]
+},
+"fx-surround-panner": {
+"source": "b518b7f181",
+"intro": "Surround Panner coloca una fuente alrededor del oyente, en el anillo a la altura de los oídos de un formato 5.1 o 7.1. Suma su entrada en mono y envía una señal por canal, a los canales del Master (menú de salida del Master › Canales del Master (LYNX) en 5.1 o más) o a una serie de inserts de bed creada con Base surround (LYNX). La fuente se oye entonces solo a través de esas señales. Si no puede enviar, por ejemplo con un Master estéreo, pliega las señales a estéreo en su propia salida, así que sigue paneando.",
+"controls": [
+[
+"Acimut",
+"Dónde queda el sonido a tu alrededor: 0° es el frente, -90° la izquierda, +90° la derecha, 180° detrás. El radar de la izquierda muestra la posición."
+],
+[
+"Dispersión",
+"Reparte el sonido por todos los altavoces del anillo; al 100 % todos lo reproducen igual."
+],
+[
+"5.1 / 7.1",
+"Los altavoces que alimenta el panner. El Master necesita al menos ese número de canales."
+],
+[
+"Enviar a",
+"Master envía la señal 1 al canal 1 del Master, la señal 2 al canal 2, etc. Insert N envía las señales al insert N y a los siguientes, uno por canal, antes de sus efectos y faders."
+],
+[
+"LFE",
+"Cuánto del sonido va también al canal LFE (subwoofer)."
+],
+[
+"Nivel",
+"El nivel de cada señal, de -24 dB a +12 dB."
+]
+],
+"tips": [
+"Para un bed, usa el menú de un insert › Base surround (LYNX) y luego pon Enviar a en el primer insert del bed.",
+"Las ganancias se deslizan de un bloque de audio al siguiente, así que automatizar el Acimut gira el sonido sin clics."
+]
 }
 }

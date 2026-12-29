@@ -32,7 +32,7 @@ De Browser toont je samplemappen, de inhoud van het huidige project en de plugin
 
 | Actie | Wat het doet |
 |---|---|
-| Dubbelklikken | Speelt het bestand opnieuw voor, zoals in FL Studio. Met de LYNX-extra `Dubbelklik op een sample in de Browser om het aan een nieuw kanaal toe te voegen (LYNX)` voegt het een nieuw kanaal met de sample toe, en in de Clip-launch-indeling altijd |
+| Dubbelklikken | Speelt het bestand opnieuw voor, zoals in FL Studio. Met de LYNX-extra `Dubbelklik op een sample in de Browser om het aan een nieuw kanaal toe te voegen (LYNX)` voegt het een nieuw kanaal met de sample toe, en in de Clipstart-lay-out altijd |
 | Rechtsklik › `Openen in een nieuw kanaal` | Nieuw kanaal met de sample |
 | Naar het Channel Rack slepen | Nieuw kanaal, of laat het op een rij vallen om het daar te laden |
 | Naar de Playlist slepen | Audioclip |
@@ -142,7 +142,7 @@ De pijltoetsen, `Enter`, `F2` en `F3` werken alleen als de Browser de focus heef
 - Een map uit de lijst halen verwijdert hem niet van de schijf.
 - `F8` en `Alt+F8` zijn verschillende dingen. `F8` is de Plugin-kiezer, `Alt+F8` is de Browser.
 - Zoekresultaten komen uit een index die op de achtergrond wordt opgebouwd. Met `Zoekindex vernieuwen` in het menu van de Browser bouw je hem opnieuw op.
-- `Enter` laadt het bestand in het geselecteerde kanaal. Dubbelklikken op een sample speelt het alleen voor, tenzij de LYNX-extra `Dubbelklik op een sample in de Browser om het aan een nieuw kanaal toe te voegen (LYNX)` aan staat (de Clip-launch-indeling voegt het altijd toe).
+- `Enter` laadt het bestand in het geselecteerde kanaal. Dubbelklikken op een sample speelt het alleen voor, tenzij de LYNX-extra `Dubbelklik op een sample in de Browser om het aan een nieuw kanaal toe te voegen (LYNX)` aan staat (de Clipstart-lay-out voegt het altijd toe).
 
 ## Gerelateerd
 

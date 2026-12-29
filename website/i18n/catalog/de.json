@@ -219,5 +219,6 @@
 "c.fx-soundboard": "Resonanzkörper: Das Eingangssignal bringt eine Bank gestimmter Moden zum Klingen, angeordnet wie ein Balken, Marimba-Stab, eine Saite, Membran, Platte, Pfeife oder Röhre.",
 "c.fx-platter": "Schallplatten-Verschleiß-Effekt: Nadel-Spurfehler und Pinch-Verzerrung auf zwei Bändern des Eingangs, dazu Oberflächenknistern.",
 "c.fx-timeprism": "Spektrales Delay und Freezer: Jede Frequenz bekommt ihre eigene Delay-Zeit, mit Tilt, Spray, Shift, Feedback und einem Freezer, der den Klang festhält.",
-"c.fx-harmonia": "Spektraler Resonator: Das Eingangssignal regt bis zu 256 Partialtöne einer gewählten Frequenz an, mit Stretch, Shift, Damping, Modulation und Unison."
+"c.fx-harmonia": "Spektraler Resonator: Das Eingangssignal regt bis zu 256 Partialtöne einer gewählten Frequenz an, mit Stretch, Shift, Damping, Modulation und Unison.",
+"c.fx-surround-panner": "Platziert einen Klang auf einem 5.1- oder 7.1-Lautsprecherring und sendet je Kanal ein Signal an einen Surround-Master oder an eine Gruppe von Inserts, mit Verteilung und einem LFE-Send."
 }

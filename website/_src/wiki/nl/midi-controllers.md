@@ -114,7 +114,7 @@ In de [Clipstart-lay-out](/wiki/layouts/) kunnen clips, scenes en knoppen worden
 4. De koppelingen staan in een lijst in plaats van de Browser: Channel, Note/Control of Key, Path, Name, Min en Max. Sleep Min of Max, of dubbelklik om een waarde te typen. Klik met rechts op een rij voor `Bereik omkeren` en `Delete`.
 5. Druk nogmaals op dezelfde toets om de modus te beëindigen.
 
-In de Pattern-indeling staat MIDI Map Mode in het menu `Opties`. Key Map Mode staat daar ook nadat je het hebt aangezet in `Opties › LYNX-extra's...`, want een toets die je koppelt, doet niet meer wat hij in FL Studio doet.
+In de Pattern-lay-out staat MIDI Map Mode in het menu `Opties`. Key Map Mode staat daar ook nadat je het hebt aangezet in `Opties › LYNX-extra's...`, want een toets die je koppelt, doet niet meer wat hij in FL Studio doet.
 
 ## Het typetoetsenbord
 
@@ -153,7 +153,7 @@ In de Pattern-indeling staat MIDI Map Mode in het menu `Opties`. Key Map Mode st
 - Een noot die door een pedaal wordt vastgehouden, wordt opgenomen tot het moment dat het pedaal omhoogkomt.
 - Een automation clip neemt een regelaar niet terug terwijl je hem vanaf een controller beweegt. De regelaar volgt zijn automatisering weer als het afspelen de volgende keer start.
 - Notenkoppelingen die in `Instellingen voor afstandsbediening` zijn gemaakt, worden niet naar een .flp-export geschreven.
-- `Ctrl+M` en `Ctrl+K` starten de map-modi alleen in de Clipstart-lay-out. In de Pattern-indeling blijft `Ctrl+M` de metronoom. Map Mode heeft nog geen macrokoppeling of notenbereiken.
+- `Ctrl+M` en `Ctrl+K` starten de map-modi alleen in de Clipstart-lay-out. In de Pattern-lay-out blijft `Ctrl+M` de metronoom. Map Mode heeft nog geen macrokoppeling of notenbereiken.
 
 ## Gerelateerd
 

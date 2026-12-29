@@ -30,7 +30,7 @@ Projekt otwarty z formatu innego programu to import. `Plik › Zapisz` pyta wted
 | `.mid`, `.midi` | `Plik › Otwórz...` tworzy nowy projekt. `Plik › Importuj › Plik MIDI...` i Piano Roll importują do bieżącego | `Plik › Eksportuj › Plik MIDI...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `Plik › Otwórz...` | Nie | Moduły trackerowe (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Instrumenty stają się kanałami Sampler z ich samplami, utwór staje się klipami patternów ze zmianami tempa, a `Widok › Tracker` edytuje nuty. Częściowo: efekty takie jak slide, vibrato i arpeggio, obwiednie i zmiany głośności brzmiącej nuty są wymienione w raporcie importu |
 | `.wav` | Jako sampel albo klip audio. Jego punkty cue i regiony są widoczne jako flagi na klipie, a `Kopiuj znaczniki pliku do Playlist` w menu klipu robi z nich znaczniki utworu | `Plik › Eksportuj › Plik WAV...`, 16-bit, 24-bit lub 32-bit float | Opcjonalnie dither, informacje o tempie, znaczniki pętli i znaczniki Playlisty |
-| `.mp3` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik MP3...` | Stały bitrate |
+| `.mp3` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik MP3...` | Stały bitrate albo zmienny (VBR, jakość od 0 do 9) |
 | `.ogg` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik OGG...` | |
 | `.flac` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik FLAC...`, kompresja od 0 do 8 | Bezstratny na każdym poziomie |
 | `.aif`, `.aiff` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik AIFF...`, 16-bit lub 24-bit | |
@@ -38,9 +38,12 @@ Projekt otwarty z formatu innego programu to import. `Plik › Zapisz` pyta wted
 | `.wv` | Jako sampel | Nie | Sample WavPack, takie jak w paczkach FL Studio |
 | `.opus`, `.webm`, `.weba`, `.mka` | Jako sampel lub klip audio | Nie | Opus (Ogg Opus, także wewnątrz `.ogg`) i audio WebM / Matroska z Opus lub Vorbis; LYNX SHARE czyta je sam na każdym systemie (bez ffmpeg). Plik `.webm` lub `.mkv` ze ścieżką wideo otwiera się jako wideo |
 | `.sf2`, `.sf3` | Gra je LYNX Soundfont. Preset otwiera się też jako program DirectWave: `Otwórz w DirectWave` lub `Wyślij do zaznaczonego DirectWave` w Browserze albo `Otwórz program / bank...` w DirectWave | Nie | SoundFonty. W programie DirectWave strefy, pętle, strojenie, obwiednia głośności, filtr, obwiednia modulacji i vibrato trafiają na regulatory DirectWave |
+| `.sfz` | Dwuklik w Browserze, upuszczenie na Channel Rack lub `Otwórz program / bank...` w DirectWave | Nie | Instrumenty SFZ z sampelami, które plik wymienia (gra je LYNX Soundfont) |
 | `.dwp`, `.dwb` | Dwuklik w Browserze, upuszczenie na Channel Rack lub `Otwórz program / bank...` w DirectWave | Zapis programu i banku DirectWave | Programy i banki DirectWave. Sampli szuka się tam, gdzie szuka ich DirectWave |
 | `.gig` | Jako kanał DirectWave | Nie | Instrumenty GigaStudio: warstwy velocity, round robin, sample release-trigger, keyswitche, pętle, strojenie, obwiednia amplitudy i sample skompresowane. Filtry, LFO i crossfade'y są wymienione w raporcie importu |
 | `.nki` | Jako kanał DirectWave albo przez `Otwórz program / bank...` w DirectWave | Nie | Niechronione instrumenty Kontakt (Kontakt od 1 do 8): strefy, pętle, strojenie, round robin, grupy release-trigger i keyswitch. Instrument ze skryptami wnosi swoje sample i mapowanie. Chronione biblioteki są odrzucane i nigdy nie są odszyfrowywane: dla nich załaduj Kontakta jako plugin |
+| `.exs` | Dwuklik w Browserze, upuszczenie na Channel Rack lub `Otwórz program / bank...` w DirectWave | Nie | Instrumenty EXS24 / Sampler z Logic |
+| `.dspreset` | Dwuklik w Browserze, upuszczenie na Channel Rack lub `Otwórz program / bank...` w DirectWave | Nie | Presety Decent Sampler |
 | `.ncw` | Jako sampel albo klip audio | Nie | Skompresowane sample Kontakta |
 | `.fst` | Z Browsera | Nie | Preset natywnego pluginu FL Studio. Tylko dla pluginów, do których LYNX SHARE ma silnik |
 | `.fsc` | Piano Roll i edytor zdarzeń | Piano Roll i edytor zdarzeń | Plik partii i automatyki FL Studio |
