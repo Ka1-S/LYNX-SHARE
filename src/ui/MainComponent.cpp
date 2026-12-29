@@ -3059,7 +3059,7 @@ void MainComponent::hostSetupOverlayNatively()
     removeChildComponent (setupOverlay.get());
     if (auto host = nativechild::makeOverlayHost (setupOverlay, *this))
     {
-        nativechild::forwardUnusedKeys (*host);
+        nativechild::forwardUnusedKeys (*host, true); // (round 193d: Alt+Space on the card opens Windows' window menu, as without it)
         setupOverlay = std::move (host);
         return;
     }

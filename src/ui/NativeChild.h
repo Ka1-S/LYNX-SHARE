@@ -130,7 +130,9 @@ void raiseOnAnyClick (juce::Component& c, std::function<void()> onClick = {});
 
 // Keys nothing in an attached component used: they don't travel up to the main window by themselves (it is another
 // native window), so `c` hands them to the main window's shortcuts (the secondary windows' route, ui/WindowOwner.h).
-void forwardUnusedKeys (juce::Component& c);
+// `altKeysToSystem` (round 193d, the welcome card): a key with Alt held that nothing used goes on to the top-level window, so
+// Windows' own keys there (Alt+Space: the window menu) work as without `c`.
+void forwardUnusedKeys (juce::Component& c, bool altKeysToSystem = false);
 
 // Tests (Windows; elsewhere false / nullptr): `a` is above its sibling `b` in the native stacking order; a native window's
 // parent window (a child window) and owner (a top-level window kept above another).

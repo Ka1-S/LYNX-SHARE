@@ -583,7 +583,10 @@ public:
         card.keyPressed (key);
         return true; // (the window's keys stay with the card while it shows)
     }
-    bool keyStateChanged (bool) override { return true; }
+    // (the window's keys stay with the card: the typing keyboard plays nothing behind it). Round 193d: not with Alt held, so a
+    // system key nothing took (Alt+Space: Windows' window menu) goes on to the window as without the card; a key with Alt is a
+    // key press in the same key-down, which keyPressed above answers
+    bool keyStateChanged (bool) override { return ! juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown(); }
 
     WelcomeCard card;
 };

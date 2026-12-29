@@ -566,6 +566,9 @@ void installClickHook()
 
 struct KeyForwarder final : juce::KeyListener
 {
+    explicit KeyForwarder (bool altKeysToSystem = false) : altToSystem (altKeysToSystem) {}
+    const bool altToSystem; // (forwardUnusedKeys' `altKeysToSystem`)
+
     bool keyPressed (const juce::KeyPress& key, juce::Component*) override { return runSecondaryWindowKey (key); }
 
     // Round 190fc (0.1.27 RC H2): a key-down that nothing in an attached window used is posted on to the parent window by
@@ -577,6 +580,10 @@ struct KeyForwarder final : juce::KeyListener
     bool keyStateChanged (bool isKeyDown, juce::Component* origin) override
     {
        #if JUCE_WINDOWS
+        // (round 193d) with Alt held, a key-down nothing used goes on (a key press with Alt is JUCE's own, in the key-down:
+        // nothing comes twice); Windows' window menu (Alt+Space) and the other system keys then reach the top-level window
+        if (altToSystem && juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown())
+            return false;
         return isKeyDown && origin != nullptr && isAttached (*origin);
        #else
         juce::ignoreUnused (isKeyDown, origin);
@@ -585,10 +592,10 @@ struct KeyForwarder final : juce::KeyListener
     }
 };
 
-KeyForwarder& keyForwarder()
+KeyForwarder& keyForwarder (bool altKeysToSystem = false)
 {
-    static KeyForwarder forwarder;
-    return forwarder;
+    static KeyForwarder forwarder, altForwarder (true);
+    return altKeysToSystem ? altForwarder : forwarder;
 }
 } // namespace
 
@@ -1166,14 +1173,15 @@ void raiseOnAnyClick (juce::Component& c, std::function<void()> onClick)
    #endif
 }
 
-void forwardUnusedKeys (juce::Component& c)
+void forwardUnusedKeys (juce::Component& c, bool altKeysToSystem)
 {
-    c.addKeyListener (&keyForwarder()); // (JUCE adds a listener once)
+    c.addKeyListener (&keyForwarder (altKeysToSystem)); // (JUCE adds a listener once)
 }
 
 void stopForwardingUnusedKeys (juce::Component& c)
 {
-    c.removeKeyListener (&keyForwarder());
+    c.removeKeyListener (&keyForwarder (false));
+    c.removeKeyListener (&keyForwarder (true));
 }
 
 void stopRaiseOnAnyClick (juce::Component& c)
