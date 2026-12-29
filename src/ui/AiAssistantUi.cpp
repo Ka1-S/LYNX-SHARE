@@ -103,6 +103,11 @@ public:
             ui::dialog::styleButton (first, true);
         }
         resized();
+        if (text != shownText) // (a streamed answer grows inside the same row: paint it again, its size may not change)
+        {
+            shownText = text;
+            repaint();
+        }
     }
 
     int heightFor (int width)
@@ -215,7 +220,7 @@ private:
     }
 
     Entry::Kind kind = Entry::Kind::notice;
-    juce::String text, laidText;
+    juce::String text, laidText, shownText;
     int laidWidth = -1;
     juce::TextLayout layout;
     juce::TextButton first, second, more;
