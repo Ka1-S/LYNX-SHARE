@@ -1,0 +1,7 @@
+{
+ "checks": ["tests/round/playhead604.sh"],
+ "suite": "",
+ "base": "4753ae629e1ca60e64636f565c0404a0058b275d",
+ "targets": "",
+ "minutes": 90
+}
