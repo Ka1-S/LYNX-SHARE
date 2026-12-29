@@ -1,0 +1,7 @@
+{
+ "checks": ["tests/round/welcomequit193d.sh"],
+ "suite": "",
+ "base": "6acf9d061259140217efb6b867de9571bb30604f",
+ "targets": "",
+ "minutes": 90
+}
