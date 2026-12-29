@@ -16291,3 +16291,4 @@ countries: nl be
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} reageert niet. Controleer de schijf of het netwerk, of kies een andere map."
 "The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "Het station reageert niet, dus het is niet bekend of dit bestand al bestaat: FLNM"
 "If it is there, do you want to overwrite it?" = "Als het bestaat, wilt u het dan overschrijven?"
+"Not saved yet: the drive takes long to answer. Leave LYNX SHARE open." = "Nog niet opgeslagen: de schijf doet er lang over om te reageren. Laat LYNX SHARE open."

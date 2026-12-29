@@ -16295,3 +16295,4 @@ countries: id
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} tidak merespons. Periksa drive atau jaringan, atau pilih folder lain."
 "The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "Drive tidak merespons, jadi tidak diketahui apakah file ini sudah ada: FLNM"
 "If it is there, do you want to overwrite it?" = "Jika sudah ada, apakah Anda ingin menimpanya?"
+"Not saved yet: the drive takes long to answer. Leave LYNX SHARE open." = "Belum disimpan: drive lama merespons. Biarkan LYNX SHARE tetap terbuka."

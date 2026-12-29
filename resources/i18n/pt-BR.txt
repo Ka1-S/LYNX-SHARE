@@ -16461,3 +16461,4 @@ countries: br
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} não responde. Verifique a unidade ou a rede, ou escolha outra pasta."
 "The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "A unidade não responde, então não dá para saber se este arquivo já existe: FLNM"
 "If it is there, do you want to overwrite it?" = "Se ele existir, deseja substituí-lo?"
+"Not saved yet: the drive takes long to answer. Leave LYNX SHARE open." = "Ainda não foi salvo: a unidade está demorando para responder. Deixe o LYNX SHARE aberto."

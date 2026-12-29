@@ -16294,3 +16294,4 @@ countries: de at ch li lu
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} antwortet nicht. Prüfen Sie das Laufwerk oder das Netzwerk, oder wählen Sie einen anderen Ordner."
 "The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "Das Laufwerk antwortet nicht. Es ist nicht bekannt, ob diese Datei schon vorhanden ist: FLNM"
 "If it is there, do you want to overwrite it?" = "Falls sie vorhanden ist, möchten Sie sie überschreiben?"
+"Not saved yet: the drive takes long to answer. Leave LYNX SHARE open." = "Noch nicht gespeichert: Das Laufwerk braucht lange für eine Antwort. Lassen Sie LYNX SHARE geöffnet."

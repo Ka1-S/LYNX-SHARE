@@ -16291,3 +16291,4 @@ countries: jp
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} が応答しません。ドライブまたはネットワークを確認するか、別のフォルダーを選んでください。"
 "The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "ドライブが応答しないため、このファイルがすでに存在するかどうか分かりません: FLNM"
 "If it is there, do you want to overwrite it?" = "存在する場合、上書きしますか？"
+"Not saved yet: the drive takes long to answer. Leave LYNX SHARE open." = "まだ保存されていません。ドライブの応答に時間がかかっています。LYNX SHARE を開いたままにしてください。"

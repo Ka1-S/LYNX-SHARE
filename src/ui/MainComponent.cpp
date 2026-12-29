@@ -15370,6 +15370,8 @@ void MainComponent::tellStatesNotSaved (const juce::StringArray& plugins, std::f
     });
 }
 
+static constexpr auto saveWaitsNotice = "save.waits"; // (round 192b)
+
 void MainComponent::writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved)
 {
     if (pendingSave != nullptr) // (round 190sp: one save at a time)
@@ -15417,6 +15419,20 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
                 safe->finishSave (job);
         });
         job->written.signal(); // (after the message is posted: a quit that waits on this finds it queued)
+    });
+    // round 192b: a drive that does not answer keeps the save waiting; until it ends nothing else says that the file isn't there yet
+    juce::Timer::callAfterDelay (4000, [safe = juce::Component::SafePointer<MainComponent> (this), waits = std::weak_ptr<SaveJob> (job)] {
+        const auto job = waits.lock();
+        if (safe == nullptr || job == nullptr || safe->pendingSave != job)
+            return;
+        if (const auto* top = safe->getTopLevelComponent(); top == nullptr || ! top->isVisible()) // (LYNX closed meanwhile: its own box says so, round 192a)
+            return;
+        ui::Notice n;
+        n.id = saveWaitsNotice;
+        n.text = tr ("Writing {0}...", { job->file.getFileName() });
+        n.detail = tr ("Not saved yet: the drive takes long to answer. Leave LYNX SHARE open.");
+        n.holdMs = -1; // (finishSave closes it)
+        ui::notify (std::move (n));
     });
 }
 
@@ -15477,6 +15493,7 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
     } };
     if (pendingSave == job)
         pendingSave.reset();
+    ui::dismiss (saveWaitsNotice);
     if (job->backupOk && ! job->rotated)
         rotateBackups (job->stem); // (the rotation deletes the oldest backups: only after a good copy, round 190rm)
     saveFailed = ! job->ok;

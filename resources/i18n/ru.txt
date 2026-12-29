@@ -16288,3 +16288,4 @@ countries: ru by kz
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} не отвечает. Проверьте диск или сеть либо выберите другую папку."
 "The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "Диск не отвечает, поэтому неизвестно, есть ли уже такой файл: FLNM"
 "If it is there, do you want to overwrite it?" = "Если он есть, перезаписать его?"
+"Not saved yet: the drive takes long to answer. Leave LYNX SHARE open." = "Ещё не сохранено: диск долго не отвечает. Не закрывайте LYNX SHARE."

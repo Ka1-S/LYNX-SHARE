@@ -16287,3 +16287,4 @@ countries: tr
 "{0} does not answer. Check the drive or the network, or choose another folder." = "{0} yanıt vermiyor. Sürücüyü veya ağı denetleyin ya da başka bir klasör seçin."
 "The drive doesn't answer, so it isn't known whether this file is already there: FLNM" = "Sürücü yanıt vermiyor, bu yüzden bu dosyanın zaten var olup olmadığı bilinmiyor: FLNM"
 "If it is there, do you want to overwrite it?" = "Varsa üzerine yazmak istiyor musunuz?"
+"Not saved yet: the drive takes long to answer. Leave LYNX SHARE open." = "Henüz kaydedilmedi: sürücünün yanıt vermesi uzun sürüyor. LYNX SHARE'i açık bırakın."
