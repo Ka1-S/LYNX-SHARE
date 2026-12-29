@@ -293,12 +293,21 @@ juce::TextEditor* firstTextField (juce::Component& dialog)
 
 namespace
 {
+const juce::Identifier startsInName ("lynxStartsInName"); // (a built-in file dialog that saves: launchFileDialog)
+
 struct DialogTextFocus final : juce::FocusChangeListener
 {
     void globalFocusChanged (juce::Component* focused) override
     {
         if (focused == nullptr)
             return;
+        if (auto* top = focused->getTopLevelComponent(); top->getProperties().contains (startsInName))
+        {
+            top->getProperties().remove (startsInName); // (only the first focus: Tab and clicks move it freely afterwards)
+            if (auto* name = firstTextField (*top); name != nullptr && name != focused)
+                name->grabKeyboardFocus();
+            return;
+        }
         auto* dialog = dynamic_cast<juce::AlertWindow*> (focused->getTopLevelComponent());
         if (dialog == nullptr || ! dialog->isShowing())
             return;
@@ -2650,10 +2659,15 @@ void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void
         if (typedName != nullptr)
             *typedName = TypedName::forDialog (*box);
         // a dialog that saves starts in its name field, the name selected, as the system's do: the keys went to the file list, a
-        // typed name was lost and Return opened a folder
+        // typed name was lost and Return opened a folder. Under X11 the window gets the keyboard a moment later, and only then can a
+        // part of it have it: DialogTextFocus
         if ((flags & juce::FileBrowserComponent::saveMode) != 0)
             if (auto* name = firstTextField (*box))
+            {
                 name->grabKeyboardFocus();
+                if (! name->hasKeyboardFocus (false))
+                    box->getProperties().set (startsInName, true);
+            }
     }
 }
 
