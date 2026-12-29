@@ -26,6 +26,7 @@ public:
     ~BoxWorker();
     static long long cpuMs (const juce::Thread& t); // any thread; -1: that thread has none
     static bool has (const juce::Thread& t);        // any thread
+    static bool any();                              // any thread: such a file is being written
     // Its box's Cancel (progressWindowTick), and whether it was clicked, for the work between two steps. Not Thread::threadShouldExit: a
     // quit says that too, and the file the user asked for is still written to its end then
     static void cancel (const juce::Thread& t);

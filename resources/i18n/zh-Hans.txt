@@ -16270,6 +16270,7 @@ countries: cn sg
 "{0} isn't answering, so this can't be stopped." = "{0} 没有响应，因此无法停止。"
 "This can't be stopped at the moment." = "目前无法停止。"
 "LYNX SHARE closes by itself in a moment." = "LYNX SHARE 稍后会自动关闭。"
+"LYNX SHARE closes by itself as soon as the file is written." = "文件写入完成后，LYNX SHARE 会自动关闭。"
 "Save a copy and quit" = "保存副本并退出"
 "Keep waiting" = "继续等待"
 "Waiting for {0}..." = "正在等待 {0}..."

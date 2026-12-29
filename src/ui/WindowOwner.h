@@ -116,6 +116,11 @@ void putWindowsBack (const std::vector<juce::Component::SafePointer<juce::Compon
 // thread once they have ended (at once when none runs). For a quit, its questions already answered. One that has not ended after a
 // minute: LYNX ends without it (ProgressEnd::end).
 void stopProgressWindowsThen (std::function<void()> then, int waitedMs = 0);
+// Message thread: a file the user asked for is being written behind its box (a zipped loop package, a DAWproject file). A quit waits until it is whole,
+// however long that takes, as long as something moves there; the box stays in sight, and its Cancel goes on working
+bool writesAFile();
+// A message about work that ended badly behind its box: a quit that waits for that work also waits until this has been read
+void sayWhatFailed (const juce::String& title, const juce::String& text, juce::Component* parent = nullptr);
 
 // Round 192b: what a progress box does when its thread does not stop, a plugin that never comes back from its block mostly. The
 // thread is never killed and never left running beside the user's work: after 30 s the box names the plugin and offers "Keep

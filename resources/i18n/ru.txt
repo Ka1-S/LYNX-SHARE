@@ -16270,6 +16270,7 @@ countries: ru by kz
 "{0} isn't answering, so this can't be stopped." = "{0} не отвечает, поэтому остановить это нельзя."
 "This can't be stopped at the moment." = "Сейчас это нельзя остановить."
 "LYNX SHARE closes by itself in a moment." = "LYNX SHARE скоро закроется сам."
+"LYNX SHARE closes by itself as soon as the file is written." = "LYNX SHARE закроется сам, как только файл будет записан."
 "Save a copy and quit" = "Сохранить копию и выйти"
 "Keep waiting" = "Ждать дальше"
 "Waiting for {0}..." = "Ожидание {0}..."

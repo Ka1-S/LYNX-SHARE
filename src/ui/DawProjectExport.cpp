@@ -11,6 +11,7 @@
 #include "engine/ProjectFile.h"
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
+#include "ui/WindowOwner.h" // (round 192b: sayWhatFailed)
 #include "ui/AlsExportDialog.h" // (round 190rm: samples other apps cannot read, as WAV)
 
 namespace lynx
@@ -249,7 +250,7 @@ public:
     {
         if (! ok)
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export DAWproject"), error, {}, parent);
+            sayWhatFailed (tr ("Export DAWproject"), error, parent);
             return;
         }
         // the report: what had no counterpart (at most 30 lines here; the count of the rest)

@@ -16276,6 +16276,7 @@ countries: de at ch li lu
 "{0} isn't answering, so this can't be stopped." = "{0} antwortet nicht, daher lässt sich das nicht stoppen."
 "This can't be stopped at the moment." = "Das lässt sich im Moment nicht stoppen."
 "LYNX SHARE closes by itself in a moment." = "LYNX SHARE schließt sich gleich von selbst."
+"LYNX SHARE closes by itself as soon as the file is written." = "LYNX SHARE schließt sich von selbst, sobald die Datei geschrieben ist."
 "Save a copy and quit" = "Kopie speichern und beenden"
 "Keep waiting" = "Weiter warten"
 "Waiting for {0}..." = "Warten auf {0}..."

@@ -16277,6 +16277,7 @@ countries: id
 "{0} isn't answering, so this can't be stopped." = "{0} tidak merespons, jadi proses ini tidak bisa dihentikan."
 "This can't be stopped at the moment." = "Proses ini tidak bisa dihentikan saat ini."
 "LYNX SHARE closes by itself in a moment." = "LYNX SHARE akan menutup sendiri sebentar lagi."
+"LYNX SHARE closes by itself as soon as the file is written." = "LYNX SHARE akan menutup sendiri begitu file selesai ditulis."
 "Save a copy and quit" = "Simpan salinan dan keluar"
 "Keep waiting" = "Tetap menunggu"
 "Waiting for {0}..." = "Menunggu {0}..."

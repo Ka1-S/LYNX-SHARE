@@ -12845,8 +12845,7 @@ public:
     void threadComplete (bool) override
     {
         if (! ok && ! cancelled)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
-                                                    error.isNotEmpty() ? error : tr ("Could not write {0}", { zip.getFullPathName() }));
+            sayWhatFailed (tr ("Could not save: see the reason below, then try again"), error.isNotEmpty() ? error : tr ("Could not write {0}", { zip.getFullPathName() }));
         else if (ok)
         {
             auto text = tr ("{0} saved with {1} samples.", { zip.getFileName(), juce::String (result.files) });

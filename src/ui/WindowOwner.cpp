@@ -1112,6 +1112,8 @@ ProgressEnd progressEnd;
 bool quitting = false;
 constexpr double stuckSeconds = 10.0;
 juce::Component::SafePointer<juce::AlertWindow> progressBox; // (the last one that ticked)
+juce::int64 fileStillSince = 0; // (since when nothing has moved in the box of a file being written: progressWindowTick)
+int failuresShown = 0;          // (sayWhatFailed)
 int askAfterMs = 30000, askWithoutNameMs = 120000; // (progressBoxWaitsForTest)
 constexpr int endAfterMs = 60000;
 
@@ -1157,6 +1159,27 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
         seen.set (byQuit, true);
     if (told && ! seen.contains (byQuit))
         BoxWorker::cancel (window);
+    if (BoxWorker::has (window))
+    {
+        fileStillSince = (juce::int64) seen[shownSince];
+        static const juce::Identifier cancelStays ("lynxCancelStays");
+        if (seen.contains (byQuit) && ! seen.contains (cancelStays) && ! seen.contains (asked)) // (told to stop already, so JUCE's click on it would say nothing new)
+        {
+            seen.set (cancelStays, true);
+            box->getButton (0)->onClick = [&window] { BoxWorker::cancel (window); }; // (the box is the window's own: while it is there, so is the window)
+        }
+        if (seen.contains (byQuit) && ! seen.contains (asked) && ! standsStill)
+        {
+            if (quitting) // (below its own line, which goes on; here and now, or the line would come and go)
+            {
+                const auto both = text + "\n\n" + tr ("LYNX SHARE closes by itself as soon as the file is written.");
+                say (both);
+                box->setMessage (both);
+                return;
+            }
+            stoppedForMs = 0;
+        }
+    }
     if (progressEnd.end != nullptr && (seen.contains (asked) || (BoxWorker::has (window) && standsStill)))
         stoppedForMs = std::max (stoppedForMs, (juce::uint32) askAfterMs);
     if (stoppedForMs < (juce::uint32) askAfterMs)
@@ -1273,13 +1296,26 @@ bool sayInProgressBox (const juce::String& whyNotSaved, std::function<void()> la
     return true;
 }
 
+bool writesAFile() { return BoxWorker::any(); }
+
+void sayWhatFailed (const juce::String& title, const juce::String& text, juce::Component* parent)
+{
+    ++failuresShown;
+    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, title, text, {}, parent, juce::ModalCallbackFunction::create ([] (int) { --failuresShown; }));
+}
+
 void stopProgressWindowsThen (std::function<void()> then, int waitedMs)
 {
     static bool minuteUp = false; // (round 192a: two may wait at once, the quit itself and the save it waits for: one of them ends LYNX or says why not)
     if (waitedMs == 0)
         minuteUp = false;
     quitting = juce::lynxStopProgressWindows() > 0;
-    if (! quitting)
+    // (a file that is still being written gets its time: the minute is one in which nothing moves)
+    if (writesAFile())
+        waitedMs = (int) std::clamp<juce::int64> (juce::Time::currentTimeMillis() - fileStillSince, 0, waitedMs);
+    if (! quitting && failuresShown > 0) // (it is read first)
+        juce::Timer::callAfterDelay (50, [then = std::move (then)] { stopProgressWindowsThen (then, 50); });
+    else if (! quitting)
         then();
     else if (waitedMs >= endAfterMs && progressEnd.end != nullptr)
     {

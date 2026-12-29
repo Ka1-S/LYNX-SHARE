@@ -16273,6 +16273,7 @@ countries: kr
 "{0} isn't answering, so this can't be stopped." = "{0}이(가) 응답하지 않아 중지할 수 없습니다."
 "This can't be stopped at the moment." = "지금은 중지할 수 없습니다."
 "LYNX SHARE closes by itself in a moment." = "LYNX SHARE가 잠시 후 자동으로 종료됩니다."
+"LYNX SHARE closes by itself as soon as the file is written." = "파일이 모두 기록되면 LYNX SHARE가 자동으로 종료됩니다."
 "Save a copy and quit" = "사본 저장 후 종료"
 "Keep waiting" = "계속 기다리기"
 "Waiting for {0}..." = "{0}을(를) 기다리는 중..."

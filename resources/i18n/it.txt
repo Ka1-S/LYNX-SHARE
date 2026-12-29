@@ -16273,6 +16273,7 @@ countries: it ch sm
 "{0} isn't answering, so this can't be stopped." = "{0} non risponde, quindi non è possibile interrompere."
 "This can't be stopped at the moment." = "Al momento non è possibile interrompere."
 "LYNX SHARE closes by itself in a moment." = "LYNX SHARE si chiuderà da solo tra un momento."
+"LYNX SHARE closes by itself as soon as the file is written." = "LYNX SHARE si chiuderà da solo appena il file sarà scritto."
 "Save a copy and quit" = "Salva una copia ed esci"
 "Keep waiting" = "Continua ad attendere"
 "Waiting for {0}..." = "In attesa di {0}..."

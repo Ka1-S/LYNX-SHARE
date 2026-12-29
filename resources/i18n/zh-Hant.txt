@@ -16269,6 +16269,7 @@ countries: tw hk mo
 "{0} isn't answering, so this can't be stopped." = "{0} 沒有回應，因此無法停止。"
 "This can't be stopped at the moment." = "目前無法停止。"
 "LYNX SHARE closes by itself in a moment." = "LYNX SHARE 稍後會自動關閉。"
+"LYNX SHARE closes by itself as soon as the file is written." = "檔案寫入完成後，LYNX SHARE 會自動關閉。"
 "Save a copy and quit" = "儲存副本並退出"
 "Keep waiting" = "繼續等待"
 "Waiting for {0}..." = "正在等待 {0}..."

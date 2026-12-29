@@ -16273,6 +16273,7 @@ countries: nl be
 "{0} isn't answering, so this can't be stopped." = "{0} reageert niet, dus dit kan niet worden gestopt."
 "This can't be stopped at the moment." = "Dit kan op dit moment niet worden gestopt."
 "LYNX SHARE closes by itself in a moment." = "LYNX SHARE sluit zo meteen vanzelf."
+"LYNX SHARE closes by itself as soon as the file is written." = "LYNX SHARE sluit vanzelf zodra het bestand is geschreven."
 "Save a copy and quit" = "Kopie opslaan en afsluiten"
 "Keep waiting" = "Blijven wachten"
 "Waiting for {0}..." = "Wachten op {0}..."

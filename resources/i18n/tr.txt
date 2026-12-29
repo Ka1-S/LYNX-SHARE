@@ -16269,6 +16269,7 @@ countries: tr
 "{0} isn't answering, so this can't be stopped." = "{0} yanıt vermiyor, bu yüzden bu işlem durdurulamıyor."
 "This can't be stopped at the moment." = "Bu işlem şu anda durdurulamıyor."
 "LYNX SHARE closes by itself in a moment." = "LYNX SHARE birazdan kendiliğinden kapanacak."
+"LYNX SHARE closes by itself as soon as the file is written." = "Dosya yazılır yazılmaz LYNX SHARE kendiliğinden kapanacak."
 "Save a copy and quit" = "Bir kopya kaydet ve çık"
 "Keep waiting" = "Beklemeye devam et"
 "Waiting for {0}..." = "{0} bekleniyor..."

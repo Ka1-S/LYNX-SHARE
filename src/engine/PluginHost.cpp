@@ -451,6 +451,12 @@ bool BoxWorker::has (const juce::Thread& t)
     return BoxWorkers::get().workers.contains (&t);
 }
 
+bool BoxWorker::any()
+{
+    const std::lock_guard<std::mutex> l (BoxWorkers::get().lock);
+    return ! BoxWorkers::get().workers.empty();
+}
+
 void BoxWorker::cancel (const juce::Thread& t)
 {
     const std::lock_guard<std::mutex> l (BoxWorkers::get().lock); // (held: the worker is still there)
