@@ -2,7 +2,7 @@
 # Round 192b: the Plugin database written by this build, then LYNX 0.1.35.1 started on it (Linux).
 #   dbdowngrade192b.py <this build> <0.1.35.1> <folder with ci-test-plugins.sh's plugins> <out folder>
 # Needs Xvfb, openbox, xdotool and strace. The real programs, each with the same home folder one after the other:
-#   1. this build finds the plugins and writes the database (its entries end with "end="); one is filed in "Mine", as a user does it in the file manager
+#   1. this build finds the plugins, writes the database at the next start (its entries end with "end="); one is filed in "Mine", as a user does it in the file manager
 #   2. 0.1.35.1 on it: no plugin is scanned, no entry is changed, no plugin is hidden or loses its folder or its kind
 #   3. this build again: the same
 # and 0.1.35.1 on a database of its own (what it does without this build), and once without its plugin list: there the scan must be seen (else the check is blind).
@@ -11,7 +11,8 @@ from pathlib import Path
 
 new, old, plugins, out = (Path(a).resolve() for a in sys.argv[1:5])
 out.mkdir(parents=True, exist_ok=True)
-display = os.environ.get('DN', ':94')
+here = 'ON_THIS_DISPLAY' in os.environ  # (an X server with a window manager is there already: $DISPLAY)
+display = os.environ['DISPLAY'] if here else os.environ.get('DN', ':94')
 rows, bad = [], 0
 
 
@@ -109,16 +110,22 @@ def file_one(home): # as in the file manager: a scanned plugin's entry copied fr
     return f'Generators/Mine/{one.name}'
 
 
-x = subprocess.Popen(['Xvfb', display, '-screen', '0', '1600x900x24', '-nolisten', 'tcp'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(2)
-wm = subprocess.Popen(['openbox', '--sm-disable'], env=dict(os.environ, DISPLAY=display), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(1)
+x = wm = None
+if not here:
+    x = subprocess.Popen(['Xvfb', display, '-screen', '0', '1600x900x24', '-nolisten', 'tcp'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2)
+    wm = subprocess.Popen(['openbox', '--sm-disable'], env=dict(os.environ, DISPLAY=display), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1)
 try:
     for name, first in (('written-by-this', new), ('written-by-0.1.35.1', old)):
         h = Home(name)
-        whole = lambda: len(h.list()) >= h.count and sum('Installed' in p and 'LYNX Test' in p for p in h.entries()) >= h.count
-        a = h.start(first, '1-first', whole, 8)
-        say(a['window'] and a['ready'] and len(a['scans']) >= h.count and a['exit'] == 0, f'{name}: the first start finds the {h.count} plugins and writes their entries {json.dumps(a)}')
+        found = lambda: len(h.list()) >= h.count
+        a = h.start(first, '0-first', found, 8)
+        say(a['window'] and a['ready'] and len(a['scans']) >= h.count and a['exit'] == 0, f'{name}: the first start finds the {h.count} plugins {json.dumps(a)}')
+        a = h.start(first, '1-written', lambda: sum('Installed' in p and 'LYNX Test' in p for p in h.entries()) >= h.count, 5)
+        say(a['ready'] and a['scans'] == [] and a['exit'] == 0, f'{name}: the next start writes their entries {json.dumps(a)}')
+        if not a['ready']:
+            continue
         filed = file_one(h)
         b = h.start(first, '2-filed', lambda: 'Mine' in str(folders(h)), 10)
         say(b['scans'] == [] and b['exit'] == 0, f'{name}: its own second start scans nothing {json.dumps(b)}')
@@ -141,11 +148,12 @@ try:
             before, model = after, folders(h)
         if first == old:
             (h.prof / 'plugins.xml').unlink()
-            d = h.start(old, '5-no-list', whole, 5)
+            d = h.start(old, '5-no-list', found, 5)
             say(len(d['scans']) > 0, f'{name}: without its plugin list the scan is seen {json.dumps(d)}')
 finally:
-    wm.terminate()
-    x.terminate()
+    for p in (wm, x):
+        if p:
+            p.terminate()
     (out / 'rows.txt').write_text('\n'.join(rows) + '\n')
 print('bad', bad)
 sys.exit(bad != 0)
