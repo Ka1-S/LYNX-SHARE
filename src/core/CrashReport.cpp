@@ -595,7 +595,7 @@ std::string build (const ReportInput& in, const Anonymiser& an, const Budget& b,
     j += "  \"steps\": [";
     const auto firstStep = in.steps.size() > b.steps ? in.steps.size() - b.steps : 0;
     for (auto i = firstStep; i < in.steps.size(); ++i)
-        j += std::string (i > firstStep ? ",\n    " : "\n    ") + str (truncateUtf8 (in.steps[i], 400));
+        j += std::string (i > firstStep ? ",\n    " : "\n    ") + str (truncateUtf8 (storedStep (in.steps[i]), 400));
     j += in.steps.size() > firstStep ? "\n  ],\n" : "],\n";
 
     j += "  \"plugins\": [";
@@ -726,14 +726,13 @@ EditorCrashStep parseEditorCrashStep (std::string_view step)
         return out;
     auto rest = step.substr (at + prefix.size());
     // the name ends at the last " (" before ", trace in" (a plugin name may hold parentheses itself)
-    const std::string_view traceMarker = ", trace in autosave\\";
-    const auto trace = rest.rfind (traceMarker);
+    const auto [trace, markerLength] = findInAutosave (rest, ", trace in ");
     const auto details = rest.substr (0, trace == std::string_view::npos ? rest.size() : trace);
     const auto open = details.rfind (" (");
     out.plugin = std::string (details.substr (0, open == std::string_view::npos ? details.size() : open));
     if (trace != std::string_view::npos)
     {
-        auto file = rest.substr (trace + traceMarker.size());
+        auto file = rest.substr (trace + markerLength);
         while (! file.empty() && (file.back() == '\r' || file.back() == '\n' || file.back() == ' '))
             file.remove_suffix (1);
         out.traceFile = std::string (file);

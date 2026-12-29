@@ -16419,3 +16419,13 @@ countries: jp
 "start-up" = "起動"
 "@gain: Trim" = "ゲイン"
 "Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "音を5.1または7.1のスピーカーリング上に配置し、チャンネルごとの信号をサラウンドのMasterまたはインサートのグループへ送ります。スプレッドと LFE センドを備えます。"
+
+# round 192a (issue #556): the ARA menus
+"ARA plugins always run inside LYNX SHARE's own process" = "ARAプラグインは常にLYNX SHARE自身のプロセス内で動作します"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "そのとき{0}のウィンドウが開いていました。前回も同じでした。"
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "この設定は後からプラグインマネージャーの「別プロセス」列で変更できます。"
+
+# round 192a: after "The last call was into the graphics driver ({0})."
+"LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "LYNX SHAREは今後GPUを使わずにウィンドウを描画します。GPU描画は オプション > 全般設定 で再びオンにできます (ドライバーの更新後など)。"

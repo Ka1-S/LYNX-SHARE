@@ -1,6 +1,7 @@
 #include "ui/CloseRescue.h"
 
 #include "core/CloseWatch.h"
+#include "core/CrashReport.h"
 #include "engine/SafeText.h"
 #include "engine/ProjectFile.h"
 #include "platform/CrashGuard.h"
@@ -9,7 +10,7 @@ namespace lynx::closerescue
 {
 namespace
 {
-const juce::String stepStart ("the window of "), stepMiddle (" does not finish closing: the unsaved project is kept in autosave\\");
+const juce::String stepStart ("the window of "), stepMiddle (" does not finish closing: the unsaved project is kept in ");
 
 std::optional<Source>& source() // message thread only
 {
@@ -66,15 +67,15 @@ Closing::~Closing()
         watch().end();
 }
 
-juce::String step (const Kept& kept) { return stepStart + kept.plugin + stepMiddle + kept.file; }
+juce::String step (const Kept& kept) { return stepStart + kept.plugin + stepMiddle + lynx::utf8text::toJuce (crashreport::inAutosave (kept.file.toStdString())); }
 
 Kept keptIn (const juce::StringArray& steps)
 {
     for (int i = steps.size(); --i >= 0;)
     {
-        if (steps[i].startsWith (stepStart) && steps[i].contains (stepMiddle))
-            return { steps[i].fromFirstOccurrenceOf (stepStart, false, false).upToLastOccurrenceOf (stepMiddle, false, false),
-                     steps[i].fromLastOccurrenceOf (stepMiddle, false, false).trim() };
+        if (const auto text = steps[i].toStdString(); steps[i].startsWith (stepStart))
+            if (const auto [at, length] = crashreport::findInAutosave (text, stepMiddle.toStdString()); at != std::string::npos)
+                return { lynx::utf8text::toJuce (text.substr (0, at)).fromFirstOccurrenceOf (stepStart, false, false), lynx::utf8text::toJuce (text.substr (at + length)).trim() };
         if (steps[i].startsWith (stepStart)) // (it closed after all)
             return {};
     }

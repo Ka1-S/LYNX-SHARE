@@ -16420,3 +16420,13 @@ countries: cn sg
 "start-up" = "启动"
 "@gain: Trim" = "增益"
 "Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "把声音放在 5.1 或 7.1 扬声器环上，并为每个声道向环绕 Master 或一组插入轨发送一路信号，带扩散和 LFE 发送。"
+
+# round 192a (issue #556): the ARA menus
+"ARA plugins always run inside LYNX SHARE's own process" = "ARA 插件始终在 LYNX SHARE 自己的进程中运行"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "当时 {0} 的窗口处于打开状态，上一次也是如此。"
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "以后可以在插件管理器的“独立进程”一栏中更改。"
+
+# round 192a: after "The last call was into the graphics driver ({0})."
+"LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "LYNX SHARE现在不使用GPU绘制窗口；你可以在“选项 > 常规设置”中重新开启GPU渲染（例如在更新驱动之后）。"

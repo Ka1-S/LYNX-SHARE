@@ -18,6 +18,10 @@
 // .txt) carries the line "startupSteps=1" in its header and the step `finishedStep` once the start is through. A
 // session file without that header line is an older LYNX's (0.1.33 and before): it cannot tell, so it never asks for a
 // safe start. No JUCE here (tests/Startup190vuTests.inc).
+// Round 192a (issue #572): the file keeps its last 60 steps only, so in a long session that step was gone, and a crash after
+// an hour of work made a safe start. "info.startFinished=1" is a line of its own that stays, written in one go with the step;
+// "startupLine=1" in the header says that this LYNX writes it. (No write more in a start: each makes a new file, and the window's
+// thread may wait for it, platform/CrashGuard.cpp.)
 
 #include <string>
 #include <string_view>
@@ -29,6 +33,9 @@ namespace lynx::startupguard
 inline constexpr std::string_view headerLine = "startupSteps=1";
 // The breadcrumb noted once the start is through (the window is on the screen and the start-up project open)
 inline constexpr std::string_view finishedStep = "start-up finished";
+// The same as a line that stays (round 192a), and the header line of a LYNX that writes it
+inline constexpr std::string_view lineHeader = "startupLine=1";
+inline constexpr std::string_view finishedInfo = "startFinished";
 // The breadcrumb a safe start notes first (the next start knows a safe start did not finish either)
 inline constexpr std::string_view safeStartStep = "safe start";
 
@@ -40,33 +47,47 @@ enum class Why
     unfinishedSafe   // ... and it was a safe start itself: a clean start (the settings set aside)
 };
 
-// True when the session file `text` (a whole sessions/session-<pid>.txt) is one that notes its start, and its steps
-// (`steps`: the step lines' texts, without their times) never reached `finishedStep`.
-inline bool endedBeforeStartFinished (std::string_view text, const std::vector<std::string>& steps)
+// Whether `wanted` is a whole line of the session file `text`
+inline bool hasLine (std::string_view text, std::string_view wanted)
 {
-    // the header line, at the start of a line
-    bool notes = false;
     for (std::size_t at = 0; at < text.size();)
     {
         const auto end = text.find ('\n', at);
         auto line = text.substr (at, end == std::string_view::npos ? std::string_view::npos : end - at);
         while (! line.empty() && (line.back() == '\r' || line.back() == ' '))
             line.remove_suffix (1);
-        if (line == headerLine)
-        {
-            notes = true;
-            break;
-        }
+        if (line == wanted)
+            return true;
         if (end == std::string_view::npos)
             break;
         at = end + 1;
     }
-    if (! notes)
-        return false; // (an older LYNX's session: it cannot tell)
+    return false;
+}
+
+inline bool hasInfo (std::string_view text, std::string_view key, std::string_view value)
+{
+    return hasLine (text, "info." + std::string (key) + "=" + std::string (value));
+}
+
+// Whether the session `text` with its last `steps` (the step lines' texts, without their times) got through its start
+inline bool startFinished (std::string_view text, const std::vector<std::string>& steps)
+{
+    if (hasInfo (text, finishedInfo, "1"))
+        return true;
     for (const auto& step : steps)
         if (step == finishedStep)
-            return false;
-    return true;
+            return true;
+    // (0.1.34 to 0.1.35.1 have the step alone. A full file of theirs may have lost it, after an hour of work; but a start that loads 30 plug-ins
+    // fills it too, two steps for each, before that step comes: judged as they did it, so one start after the upgrade may be a safe one)
+    return false;
+}
+
+// True when the session file `text` (a whole sessions/session-<pid>.txt) is one that notes its start, and it never got
+// through it (startFinished).
+inline bool endedBeforeStartFinished (std::string_view text, const std::vector<std::string>& steps)
+{
+    return hasLine (text, headerLine) && ! startFinished (text, steps); // (no such line: an older LYNX's session, it cannot tell)
 }
 
 // Round 190zb_b (audit J-safeStart 3d44a7): the newest unclean session DID finish its start (it crashed or froze while
@@ -74,13 +95,7 @@ inline bool endedBeforeStartFinished (std::string_view text, const std::vector<s
 // plugins (MainComponent::offerPluginFreeStart). False for an older LYNX's session (no header line).
 inline bool endedAfterStartFinished (std::string_view text, const std::vector<std::string>& steps)
 {
-    // (with no steps, endedBeforeStartFinished says whether the session notes its start at all: the header line)
-    if (text.empty() || ! endedBeforeStartFinished (text, {}))
-        return false; // (no header line: an older LYNX's session)
-    for (const auto& step : steps)
-        if (step == finishedStep)
-            return true;
-    return false;
+    return hasLine (text, headerLine) && startFinished (text, steps);
 }
 
 // Whether this start is a safe start, and why. `askedOnCommandLine`: --safe-mode; `uncleanSessionText` / `uncleanSteps`:
@@ -91,6 +106,10 @@ inline Why decide (bool askedOnCommandLine, std::string_view uncleanSessionText,
         return Why::asked;
     if (! uncleanSessionText.empty() && endedBeforeStartFinished (uncleanSessionText, uncleanSteps))
     {
+        // (round 192a: and by the line that stays, startModeName)
+        for (const auto* mode : { "asked", "safe", "clean" })
+            if (hasInfo (uncleanSessionText, "startMode", mode))
+                return Why::unfinishedSafe;
         for (const auto& step : uncleanSteps)
             if (step == safeStartStep)
                 return Why::unfinishedSafe;

@@ -587,7 +587,7 @@ std::string sessionFile, sessionHeader;
 std::deque<std::string> sessionSteps;
 std::vector<std::pair<std::string, std::string>> sessionInfo; // "info.<key>=value" lines (round 159)
 std::vector<std::string> sessionPlugins;                       // "plugin=" lines: third-party plugins loaded
-constexpr std::size_t maxSteps = 60; // (round 159: the crash report sends the last 60; was 10)
+constexpr std::size_t maxSteps = 60; // (round 159: the crash report sends the last 60; was 10. core/StartupGuard.h keptSteps is the same)
 
 // Round 190rf (ThreadSanitizer): std::localtime's result is one buffer for the process; the hang watch's thread and the
 // message thread both stamp lines (Windows' is per thread)
@@ -933,7 +933,7 @@ std::string oneLine (std::string text)
 }
 } // namespace
 
-void setSessionInfo (const std::string& key, const std::string& value) noexcept
+void setSessionInfo (const std::string& key, const std::string& value, bool withNextStep) noexcept
 {
     try
     {
@@ -947,6 +947,8 @@ void setSessionInfo (const std::string& key, const std::string& value) noexcept
                 if (v != line)
                 {
                     v = line;
+                    if (withNextStep)
+                        return;
                     const auto number = writeSession();
                     lock.unlock();
                     sessionWriter().waitFor (number);
@@ -954,6 +956,8 @@ void setSessionInfo (const std::string& key, const std::string& value) noexcept
                 return;
             }
         sessionInfo.emplace_back (oneLine (key), line);
+        if (withNextStep)
+            return;
         const auto number = writeSession();
         lock.unlock();
         sessionWriter().waitFor (number);
@@ -2128,10 +2132,10 @@ public:
         else if (last != 0 && now - last < 60000)
             return;
         sleptBefore = asleep;
-        last = now;
+        const auto first = std::exchange (last, now) == 0;
         auto facts = lifeFacts();
         facts.sleeps = sleeps;
-        setSessionInfo ("life", sessionlife::toText (facts));
+        setSessionInfo ("life", sessionlife::toText (facts), first); // (the first one with a step of the start: no write of its own)
 #endif
     }
 
@@ -2204,7 +2208,7 @@ void watchLoop()
         if (first)
         {
             const auto slash = file.find_last_of ('/');
-            note ("UI not responding: stack in autosave\\" + file.substr (slash == std::string::npos ? 0 : slash + 1));
+            note ("UI not responding: stack in " + crashreport::inAutosave (file.substr (slash == std::string::npos ? 0 : slash + 1)));
         }
     }
 }

@@ -16419,3 +16419,13 @@ countries: kr
 "start-up" = "시작"
 "@gain: Trim" = "게인"
 "Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "소리를 5.1 또는 7.1 스피커 링 위에 배치하고 채널마다 하나의 신호를 서라운드 Master나 인서트 그룹으로 보냅니다. 간격과 LFE 센드가 있습니다."
+
+# round 192a (issue #556): the ARA menus
+"ARA plugins always run inside LYNX SHARE's own process" = "ARA 플러그인은 항상 LYNX SHARE 자체 프로세스에서 실행됩니다"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "그때 {0}의 창이 열려 있었고, 지난번에도 그랬습니다."
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "나중에 플러그인 관리자의 “별도 프로세스” 열에서 바꿀 수 있습니다."
+
+# round 192a: after "The last call was into the graphics driver ({0})."
+"LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "이제 LYNX SHARE는 GPU 없이 창을 그립니다. 옵션 > 일반 설정에서 GPU 렌더링을 다시 켤 수 있습니다(예: 드라이버 업데이트 후)."

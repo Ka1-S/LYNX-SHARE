@@ -52,6 +52,34 @@ TEST (startup190vu_unfinished_start_makes_a_safe_start)
     CHECK (decide (true, header, { std::string (finishedStep) }) == Why::asked);
 }
 
+// Round 192a (issue #572): the session file keeps the last 60 steps only, so after an hour of work "start-up finished" was no longer
+// among them, and LYNX ended by force then made the next start a safe start. A line of its own says it now
+TEST (startup192a_a_long_session_that_ends_badly_is_no_unfinished_start)
+{
+    using namespace lynx::startupguard;
+    const std::string header = "LYNX session\nversion=0.1.36\npid=7\nstart=1\nstarted=2026-12-27T21:04\n" + std::string (headerLine) + "\n";
+    const auto knows = header + std::string (lineHeader) + "\n"; // (a LYNX that writes the line below)
+    std::vector<std::string> hour;
+    for (int i = 0; i < 60; ++i)
+        hour.push_back (i % 2 == 0 ? "opening the editor of X" : "closing the editor of X");
+    CHECK (decide (false, knows + "info.startMode=normal\ninfo.startFinished=1\n", hour) == Why::none);
+    CHECK (endedAfterStartFinished (knows + "info.startMode=normal\ninfo.startFinished=1\n", hour));
+    CHECK (decide (false, knows + "info.startFinished=1\r\n", { "crashed: backtrace" }) == Why::none);
+    // a start with that many steps that never got through: still a safe start, and a clean one after that
+    CHECK (decide (false, knows + "info.startMode=normal\n", hour) == Why::unfinishedStart);
+    CHECK (! endedAfterStartFinished (knows + "info.startMode=normal\n", hour));
+    CHECK (decide (false, knows + "info.startMode=safe\n", hour) == Why::unfinishedSafe);
+    CHECK (decide (false, knows + "info.startMode=safe\ninfo.startFinished=1\n", hour) == Why::none);
+    // 0.1.34 to 0.1.35.1 wrote no such line, and with its 60 steps full the file cannot tell: a start with 30 plug-ins fills it too (0.1.35.1 wrote 66
+    // steps before "start-up finished" with 30, 106 with 50). Judged as those versions did, so a crash in such a start is still followed by a safe one
+    CHECK (decide (false, header + "info.startMode=normal\n", hour) == Why::unfinishedStart);
+    CHECK (! endedAfterStartFinished (header + "info.startMode=normal\n", hour));
+    hour.pop_back();
+    CHECK (decide (false, header + "info.startMode=normal\n", hour) == Why::unfinishedStart);
+    // (a step's text is no such line)
+    CHECK (decide (false, header + "step=10:00:00 info.startFinished=1\n", { "info.startFinished=1" }) == Why::unfinishedStart);
+}
+
 TEST (startup190vu_clean_start_keeps_language_setup_and_folders)
 {
     using namespace lynx::startupguard;

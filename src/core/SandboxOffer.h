@@ -5,7 +5,9 @@
 // everything in LYNX's own process, and the sandbox caught every crash of 49 plugins in tests (round 190wx), but a user
 // whose session just crashed was never told he could keep that plugin, or every plugin, out of LYNX's process.
 // - the plugin itself: "Run <plugin> in a separate process from now on" (ticked), unless it runs separately anyway (the
-//   user's list, or the crash-prone extra, which takes every plugin that crashed on this computer);
+//   user's list, or the crash-prone extra, which takes every plugin that crashed on this computer). Round 192a (issue #556): not
+//   ticked when its window was merely open, unless it was open the last time too; and the answer decides: a plugin that is
+//   offered goes on no list before it, nor when the tick is taken away;
 // - every plugin, once per profile (the first crash pinned on a plugin): "Run every plugin in a separate process"
 //   (not ticked: it costs memory and start-up time, the user decides). Never when every plugin runs separately already;
 // - a VST2 gets one more line: the format has no way for a plugin to fail safely, so it may well crash again.
@@ -26,6 +28,8 @@ struct Facts
     bool sandboxOn = false;    // Settings › Plugin processes is not "In LYNX SHARE's process": every plugin runs apart already
     bool crashProneOn = true;  // the LYNX extra "Crash-prone plugins run in a separate process" (round 190wx)
     bool alwaysSeparate = false; // the offered plugin is on the user's own list (Plugin wrapper › Always run in a separate process)
+    bool onlyOpen = false;       // round 192a: the editor's plugin: its window was open, and nothing says more against it
+    bool openLastTime = false;   // ... and it was open when the session before ended like this too
     bool everyOfferMade = false; // the one-time "every plugin" offer was made before (sandbox-offer.txt)
 };
 
@@ -35,9 +39,27 @@ struct Offer
     bool offerPlugin = false;    // the "Run <plugin> in a separate process" choice
     bool offerEvery = false;     // the one-time "Run every plugin in a separate process" choice
     bool vst2 = false;           // the plugin is a VST2 (one more line in the dialog)
+    bool ticked = true;          // (round 192a) the choice is ticked when the dialog opens
     bool separateAnyway = false; // it runs separately from now on without being asked (the crash-prone extra)
     bool any() const noexcept { return offerPlugin || offerEvery; }
 };
+
+inline bool sameName (std::string_view a, std::string_view b) // (ASCII case ignored)
+{
+    const auto low = [] (char c) { return c >= 'A' && c <= 'Z' ? (char) (c - 'A' + 'a') : c; };
+    if (a.size() != b.size())
+        return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (low (a[i]) != low (b[i]))
+            return false;
+    return true;
+}
+
+// Round 192a: whether something speaks against the plugin whose editor was open (not only that it was open)
+inline bool suspected (const Facts& facts)
+{
+    return ! facts.onlyOpen || facts.openLastTime || sameName (facts.editorPlugin, facts.crashedPlugin);
+}
 
 inline Offer decide (const Facts& facts)
 {
@@ -55,6 +77,7 @@ inline Offer decide (const Facts& facts)
     // crash is offered as before (round 157a): the user's own list keeps it apart even with the extra off
     offer.separateAnyway = facts.crashProneOn && ! facts.alwaysSeparate;
     offer.offerPlugin = ! facts.alwaysSeparate && (editor || ! facts.crashProneOn);
+    offer.ticked = ! editor || suspected (facts);
     offer.offerEvery = ! facts.everyOfferMade;
     offer.vst2 = facts.format == "VST" || facts.format == "VST2";
     return offer;

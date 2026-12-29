@@ -95,6 +95,16 @@ TEST (report159_anonymise_steps)
            == "00:05:38 loading plugin H-Delay Stereo (VST3, WaveShell1-VST3 16.0_x64.vst3)");
     CHECK (a.apply ("00:08:00 crashed: backtrace in autosave\\crash 2026-10-25 00-07-59.txt")
            == "00:08:00 crashed: backtrace in autosave\\crash 2026-10-25 00-07-59.txt");
+    CHECK (a.apply ("00:08:00 crashed: backtrace in autosave/crash 2026-10-25 00-07-59.txt")
+           == "00:08:00 crashed: backtrace in autosave/crash 2026-10-25 00-07-59.txt"); // (Linux and macOS since round 192a)
+    // round 192a: the step keeps the form every LYNX reads (0.1.35.1 finds its crash file by it after a downgrade); the user sees the system's separator
+    CHECK (lynx::crashreport::inAutosave ("crash 1.txt") == "autosave\\crash 1.txt");
+#if defined(_WIN32)
+    CHECK (lynx::crashreport::shownStep ("crashed: backtrace in autosave\\crash 1.txt") == "crashed: backtrace in autosave\\crash 1.txt");
+#else
+    CHECK (lynx::crashreport::shownStep ("crashed: backtrace in autosave\\crash 1.txt") == "crashed: backtrace in autosave/crash 1.txt");
+    CHECK (lynx::crashreport::shownStep ("stack in autosave\\b\nstep=backtrace in autosave\\d e\\f") == "stack in autosave/b\nstep=backtrace in autosave/d e\\f");
+#endif
     CHECK (a.apply ("Last step: RODEIOS.mp3") == "Last step: <file>.mp3");
     CHECK (lynx::crashreport::isContentExtension ("flp") && lynx::crashreport::isContentExtension ("wav") && ! lynx::crashreport::isContentExtension ("dll")
            && ! lynx::crashreport::isContentExtension ("txt"));
@@ -172,6 +182,40 @@ TEST (report159_payload)
         inString = c == '"';
     }
     CHECK (braces == 0 && brackets == 0 && ! inString);
+}
+
+// Round 192a (192d's reading): the server groups reports by their steps, so what is sent names a file of the autosave folder in one form on every
+// system, whichever form a step came in; what the user reads elsewhere has the system's own separator (shownStep)
+TEST (report192a_the_steps_sent_are_the_same_from_every_system)
+{
+    using namespace lynx::crashreport;
+    using report159::has;
+    const auto sent = [] (const std::string& step) {
+        ReportInput in;
+        in.kind = "crash";
+        in.steps = { "00:05:37 loaded plugin Example", step };
+        return buildJson (in, {});
+    };
+    const auto stored = sent ("00:08:00 crashed: backtrace in autosave\\crash 1.txt");
+    CHECK (has (stored, "backtrace in autosave\\\\crash 1.txt\"")); // (escaped, as JSON has it)
+    CHECK (sent ("00:08:00 crashed: backtrace in autosave/crash 1.txt") == stored);
+    CHECK (sent ("00:08:00 crashed: backtrace in " + inAutosave ("crash 1.txt")) == stored);
+    CHECK (sent (shownStep ("00:08:00 crashed: backtrace in autosave\\crash 1.txt")) == stored);
+    // only LYNX's own words for a file of its folder are changed, never a path of the user's with a folder of that name
+    for (const auto* own : { "/home/a/autosave/song.lynx", "/Volumes/X/autosave/a in autosave/song.lynx", "C:\\Music\\autosave\\song.lynx" })
+    {
+        const auto step = std::string ("00:08:00 opening project ") + own;
+        CHECK (storedStep (step) == step && shownStep (step) == step);
+    }
+    // (the user's and the file's name are taken out as ever, the folder's stays with its own separator)
+    CHECK (has (sent ("00:08:00 opening project /home/a/autosave/song.lynx"), "opening project /home/<user>/autosave/<file>.lynx\""));
+    CHECK (has (sent ("00:08:00 opening project C:\\Music\\autosave\\song.lynx"), "opening project C:\\\\Music\\\\autosave\\\\<file>.lynx\""));
+    // every step that names a file there
+    for (const auto* words : { "00:08:00 UI not responding: stack in ", "00:08:00 plugin editor crashed: X (signal 11 at X.so+0x1), trace in ", "00:08:00 the window of X does not finish closing: the unsaved project is kept in " })
+    {
+        CHECK (storedStep (words + std::string ("autosave/f.txt")) == words + std::string ("autosave\\f.txt"));
+        CHECK (shownStep (words + inAutosave ("f.txt")) == words + std::string (shownStep ("backtrace in autosave\\f.txt")).substr (13));
+    }
 }
 
 TEST (report159_size_cap)
@@ -274,6 +318,9 @@ TEST (report174a_editor_crash_step)
     const auto parsed = parseEditorCrashStep (step);
     CHECK (parsed.plugin == "Synth (x64)");                       // a name with parentheses of its own
     CHECK (parsed.traceFile == "editor-crash 2026-11-06 04-42-18.txt");
+    // round 192a: the path has the system's own separator; a session of an older LYNX has Windows' on every system
+    const auto slash = parseEditorCrashStep (std::string (editorCrashStepPrefix) + "Synth (x64) (signal 11 at Synth.so+0x4be460), trace in autosave/editor-crash 2026-11-06 04-42-18.txt");
+    CHECK (slash.plugin == "Synth (x64)" && slash.traceFile == "editor-crash 2026-11-06 04-42-18.txt");
     const auto noTime = parseEditorCrashStep (std::string (editorCrashStepPrefix) + "Meter (C++ exception at Meter.vst3+0x10)");
     CHECK (noTime.plugin == "Meter" && noTime.traceFile.empty());
     CHECK (parseEditorCrashStep ("04:42:18 editor shown: Synth").plugin.empty());

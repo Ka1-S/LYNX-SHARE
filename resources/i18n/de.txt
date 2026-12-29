@@ -16420,3 +16420,13 @@ countries: de at ch li lu
 "start-up" = "Start"
 "@gain: Trim" = "Pegel"
 "Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send." = "Platziert einen Klang auf einem 5.1- oder 7.1-Lautsprecherring und sendet je Kanal ein Signal an einen Surround-Master oder an eine Gruppe von Inserts, mit Verteilung und einem LFE-Send."
+
+# round 192a (issue #556): the ARA menus
+"ARA plugins always run inside LYNX SHARE's own process" = "ARA-Plugins laufen immer im eigenen Prozess von LYNX SHARE"
+
+# round 192a (issue #556): a plugin whose window was open when LYNX ended
+"The window of {0} was open at the time, and the last time too." = "Das Fenster von {0} war zu diesem Zeitpunkt offen, beim letzten Mal ebenfalls."
+"You can change this later in the Plugin manager, in the column \"Separate process\"." = "Sie können das später im Plugin-Manager in der Spalte „Separater Prozess“ ändern."
+
+# round 192a: after "The last call was into the graphics driver ({0})."
+"LYNX SHARE now draws its windows without the GPU; you can turn GPU rendering back on in Options > General settings (after a driver update, for example)." = "LYNX SHARE zeichnet seine Fenster jetzt ohne GPU; GPU-Rendering lässt sich unter Optionen > Allgemeine Einstellungen wieder einschalten (zum Beispiel nach einem Treiber-Update)."
