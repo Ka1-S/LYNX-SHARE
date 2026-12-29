@@ -8,7 +8,7 @@ for l in en de ru; do
   LYNX_OFFLINE=1 LYNX_PROFILE_DIR="$TMPDIR/check-$l" timeout 600 "$APP" --crashwindow192atest "$OUT/$l.txt" "$OUT/$l" --lang "$l" > "$OUT/$l.log" 2>&1
   rc=$?; echo "== $l: exit $rc"; cat "$OUT/$l.txt"; [ $rc = 0 ] && grep -q '^crashwindow192a=OK' "$OUT/$l.txt" && [ "$(grep -c '^ok ' "$OUT/$l.txt")" -ge 160 ] || ok=1
 done
-if [ -n "${BASE_APP:-}" ]; then # as it was: "while its window was opening" of a window open for an hour, and no word of not knowing
+if base_has "--crashwindow192atest"; then # as it was: "while its window was opening" of a window open for an hour, and no word of not knowing
   LYNX_OFFLINE=1 LYNX_PROFILE_DIR="$TMPDIR/check-base" timeout 600 "$BASE_APP" --crashwindow192atest "$OUT/base.txt" > "$OUT/base.log" 2>&1; echo "== before: exit $?, $(grep -c '^FAIL' "$OUT/base.txt") lines red"
   grep -q '^FAIL open for an hour: and not "It happened while' "$OUT/base.txt" && grep -q '^FAIL nothing on file: it says' "$OUT/base.txt" && grep -q '^ok   opening: it says "It happened' "$OUT/base.txt" || { echo "WRONG: should be red"; ok=1; }
 fi

@@ -13,3 +13,12 @@ sides192a() {
         exit 2
     done
 }
+# base_has <a text of the test itself>: the base's program has that test inside. One that has not (0.1.35.1, and every build from before the test) starts as usual when it
+# is asked for it, reports nothing and is ended after a while: that says nothing about the fault, neither that it is there nor that it is not (#556 was reported with
+# 0.1.35.1). So the base is not asked, and the log says that this job has no red side: that one is shown with a base that has the test and not the repair.
+base_has() {
+    [ -n "${BASE_APP:-}" ] || return 1 # (left out on purpose: sides192a has said so)
+    grep -aqF -- "$1" "$BASE_APP" && return 0
+    echo "NOTHING KNOWN OF THE BASE: its program does not have this test ('$1'), as 0.1.35.1's has not. NO RED SIDE in this job; only the head is judged"
+    return 1
+}

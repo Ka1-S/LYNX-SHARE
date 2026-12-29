@@ -35,9 +35,10 @@ saved close-served
 slow close-slow
 cost close
 CASES
-if [ -n "${BASE_APP:-}" ] && one base "$BASE_APP" button close; then # (a base with the repair of the freeze: only what came after it)
+if ! base_has "--closefreeze192atest"; then :
+elif one base "$BASE_APP" button close; then # (a base with the repair of the freeze: only what came after it)
     one base "$BASE_APP" after-fault close; grep -q "^FAIL the close hangs only where it must" "$OUT/base-after-fault.txt" || { echo "WRONG: the base did not freeze after a fault"; bad=1; }
-elif [ -n "${BASE_APP:-}" ]; then
+else
     for name in button slot project quit; do # (it never comes back from the close)
         one base "$BASE_APP" $name close; grep -q "^FAIL the close hangs only where it must" "$OUT/base-$name.txt" || { echo "WRONG: the base did not freeze ($name)"; bad=1; }
     done
