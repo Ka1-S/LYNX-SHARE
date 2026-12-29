@@ -9156,11 +9156,20 @@ void AudioEngine::watchAudioDevice()
     // plugged in are no loop — 192a's run of the self-test's device changes ended 'restless' with a start count)
     const auto nowMs = juce::Time::getMillisecondCounter();
     auto restless = false;
-    if (device != nullptr && ! open && deviceWatch.lost().empty() && ! deviceRestless)
+    auto event = deviceloss::Event::none;
+    if (device != nullptr && ! open && ! deviceRestless)
     {
-        std::rotate (deviceClosedAt.begin(), deviceClosedAt.begin() + 1, deviceClosedAt.end());
-        deviceClosedAt.back() = juce::jmax<juce::uint32> (1, nowMs);
-        restless = deviceClosedAt.front() != 0 && nowMs - deviceClosedAt.front() < 60000;
+        event = deviceWatch.closed ({ device->getTypeName().toStdString(), device->getName().toStdString() });
+        if (event != deviceloss::Event::none)
+        {
+            // (only a stop the watch counts as a loss: once per stop of a device it saw play; 192d: a closed device
+            // that is not reopened — the reopen given up, one that stopped before it was seen playing — counted at every
+            // tick and was called restless after 1.5 s)
+            platform::testModeLog ("audio device stopped by itself: " + device->getName());
+            std::rotate (deviceClosedAt.begin(), deviceClosedAt.begin() + 1, deviceClosedAt.end());
+            deviceClosedAt.back() = juce::jmax<juce::uint32> (1, nowMs);
+            restless = deviceClosedAt.front() != 0 && nowMs - deviceClosedAt.front() < 60000;
+        }
     }
     if (restless && ! deviceRestless)
     {
@@ -9182,13 +9191,6 @@ void AudioEngine::watchAudioDevice()
         }
         else
             return;
-    }
-    auto event = deviceloss::Event::none;
-    if (device != nullptr && ! open)
-    {
-        event = deviceWatch.closed ({ device->getTypeName().toStdString(), device->getName().toStdString() });
-        if (event != deviceloss::Event::none)
-            platform::testModeLog ("audio device stopped by itself: " + device->getName());
     }
     if (event == deviceloss::Event::none)
         event = deviceWatch.update (now, listed);
