@@ -32,7 +32,7 @@ juce::StringArray flDataUsed (const Song& song)
 }
 
 bool exportZip (const Song& song, const juce::String& projectName, const juce::File& zip, Result& result, juce::String& error,
-                const std::function<void (juce::int64)>& written)
+                const std::function<bool (juce::int64)>& written)
 {
     result = {};
     result.flData = flDataUsed (song);
@@ -70,7 +70,7 @@ bool exportZip (const Song& song, const juce::String& projectName, const juce::F
     if (! safewrite::writeWith (zip, [&builder, &written, size] (juce::OutputStream& out) {
             safewrite::CountedStream counted (out, written, size);
             return builder.writeToStream (counted, nullptr);
-        }, why))
+        }, why, {}, written ? [&written] { return written (-1); } : std::function<bool()>()))
     {
         error = tr ("Not written: {0}. {1} was not changed.", { tr (why), zip.getFileName() });
         return false;

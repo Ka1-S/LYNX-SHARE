@@ -63,8 +63,10 @@ inline juce::String reasonOfShortWrite (const juce::File& file, const juce::Resu
 // Writes `target` through `write` (which writes to the stream and returns false on its own failure): temporary file,
 // checks, flush, size check, then the move. False with `error` = the reason; the target is then untouched.
 // (round 192a: `onTemporaryFile` is told that file, for an end of the process in the middle of the write: LaterWriter)
+// (round 192b: `wanted` says false when the user has cancelled: nothing more is waited for, and the target stays as it is even when
+// every byte was already written)
 inline bool writeWith (const juce::File& target, const std::function<bool (juce::OutputStream&)>& write, juce::String& error,
-                       const std::function<void (const juce::File&)>& onTemporaryFile = {})
+                       const std::function<void (const juce::File&)>& onTemporaryFile = {}, const std::function<bool()>& wanted = {})
 {
     if (! target.getParentDirectory().isDirectory() && ! target.getParentDirectory().createDirectory())
     {
@@ -83,6 +85,11 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
             return false;
         }
         const auto ok = write (out);
+        if (wanted && ! wanted())
+        {
+            error = "cancelled";
+            return false;
+        }
         out.flush();
         if (! ok || out.getStatus().failed())
         {
@@ -94,6 +101,11 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
     if (temp.getFile().getSize() != written)
     {
         error = "the disk is full";
+        return false;
+    }
+    if (wanted && ! wanted()) // (clicked during the last wait for the drive)
+    {
+        error = "cancelled";
         return false;
     }
     if (! temp.overwriteTargetFileWithTemporary())
@@ -114,6 +126,9 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
     return true;
 }
 
+// Round 192b: hears how many bytes are written (-1: it is only asked) and says whether to go on
+using Told = std::function<bool (juce::int64)>;
+
 // Round 192b: `out`, and `told` hears about every further megabyte written, on the writer's own thread: a box that shows it is
 // seen to be working (ui/WindowOwner.h, watchProgressWindows). A big sample comes in one call, and what the system takes at once
 // may be long on its way to a slow drive: so it is handed on in pieces, and now and then it waits for the drive: after 4 MB,
@@ -123,7 +138,7 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
 class CountedStream final : public juce::OutputStream
 {
 public:
-    CountedStream (juce::OutputStream& out, std::function<void (juce::int64)> told, juce::int64 expected = 0) : to (out), tell (std::move (told)), size (expected) {}
+    CountedStream (juce::OutputStream& out, Told told, juce::int64 expected = 0) : to (out), tell (std::move (told)), size (expected) {}
     void flush() override { to.flush(); }
     bool setPosition (juce::int64 pos) override { return to.setPosition (pos); }
     juce::int64 getPosition() override { return to.getPosition(); }
@@ -147,8 +162,8 @@ public:
                 step = (juce::int64) std::clamp (perMs * 10000.0, 4.0 * (1 << 20), 256.0 * (1 << 20));
                 synced = now;
             }
-            if (now - said >= (1 << 20))
-                tell (said = now);
+            if (now - said >= (1 << 20) && ! tell (said = now))
+                return false;
         }
         return true;
     }
@@ -162,7 +177,7 @@ private:
     }
 
     juce::OutputStream& to;
-    std::function<void (juce::int64)> tell;
+    Told tell;
     juce::int64 size = 0, said = 0, synced = 0, step = 4 << 20;
 };
 
@@ -196,9 +211,10 @@ inline bool writeWithHandedStream (const juce::File& target, const std::function
     }, error);
 }
 
-inline bool writeData (const juce::File& target, const void* data, size_t size, juce::String& error, const std::function<void (juce::int64)>& told = {})
+inline bool writeData (const juce::File& target, const void* data, size_t size, juce::String& error, const Told& told = {})
 {
-    return writeWith (target, [data, size, &told] (juce::OutputStream& out) { return size == 0 || CountedStream (out, told, (juce::int64) size).write (data, size); }, error);
+    return writeWith (target, [data, size, &told] (juce::OutputStream& out) { return size == 0 || CountedStream (out, told, (juce::int64) size).write (data, size); }, error, {},
+                      told ? [&told] { return told (-1); } : std::function<bool()>());
 }
 
 // File::replaceWithText's arguments and bytes (JUCE's defaults: no BOM, "\r\n" line endings; nullptr = as they are)

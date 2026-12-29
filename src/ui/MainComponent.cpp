@@ -12815,7 +12815,7 @@ class PackageThread final : public juce::ThreadWithProgressWindow
 {
 public:
     PackageThread (Song s, juce::File z)
-        : juce::ThreadWithProgressWindow (tr ("Zipped loop package"), true, false), song (std::move (s)), zip (std::move (z))
+        : juce::ThreadWithProgressWindow (tr ("Zipped loop package"), true, true), song (std::move (s)), zip (std::move (z))
     {
         setStatusMessage (tr ("Writing the package..."));
     }
@@ -12826,8 +12826,12 @@ public:
         setProgress (-1.0); // (the copy has no steps to show: a moving bar)
         try
         {
-            ok = ProjectPackage::exportZip (song, zip.getFileNameWithoutExtension(), zip, result, error, [this] (juce::int64 bytes) {
-                setStatusMessage (tr ("Writing the package...") + " " + juce::String (bytes >> 20) + " MB"); // (round 192b: it goes on)
+            ok = ProjectPackage::exportZip (song, zip.getFileNameWithoutExtension(), zip, result, error, [this, &works] (juce::int64 bytes) {
+                if (works.cancelled()) // (round 192b: Cancel, between two steps)
+                    return false;
+                if (bytes >= 0)
+                    setStatusMessage (tr ("Writing the package...") + " " + juce::String (bytes >> 20) + " MB"); // (round 192b: it goes on)
+                return true;
             });
         }
         catch (const std::exception& e)
@@ -12835,14 +12839,15 @@ public:
             ok = false;
             error = lynx::utf8text::toJuce (e.what());
         }
+        cancelled = ! ok && works.cancelled();
     }
 
     void threadComplete (bool) override
     {
-        if (! ok)
+        if (! ok && ! cancelled)
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                     error.isNotEmpty() ? error : tr ("Could not write {0}", { zip.getFullPathName() }));
-        else
+        else if (ok)
         {
             auto text = tr ("{0} saved with {1} samples.", { zip.getFileName(), juce::String (result.files) });
             if (! result.missing.isEmpty())
@@ -12859,7 +12864,7 @@ private:
     juce::File zip;
     ProjectPackage::Result result;
     juce::String error;
-    bool ok = false;
+    bool ok = false, cancelled = false;
 };
 } // namespace
 

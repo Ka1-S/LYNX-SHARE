@@ -1148,10 +1148,17 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
     }
     const auto standsStill = now - (juce::int64) seen[shownSince] >= askAfterMs;
     static const juce::Identifier asked ("lynxAsked");
-    // (a box without a Cancel, a zipped loop package or a DAWproject file being written: nobody can tell it to stop, so it is over the
-    // time as soon as nothing has moved in it for that long)
-    if (stoppedForMs == 0 && progressEnd.end != nullptr && (seen.contains (asked) || (box->getNumButtons() == 0 && standsStill)))
-        stoppedForMs = (juce::uint32) askAfterMs;
+    // (a zipped loop package or a DAWproject file being written: its Cancel is taken between two steps, not while a drive does not answer.
+    // So it is over the time as soon as nothing has moved in it for that long, clicked or not)
+    // (a quit tells it to stop too, but is not the user's Cancel: the file is still written, also when LYNX stays after all)
+    static const juce::Identifier byQuit ("lynxByQuit");
+    const auto told = stoppedForMs != 0;
+    if (told && quitting)
+        seen.set (byQuit, true);
+    if (told && ! seen.contains (byQuit))
+        BoxWorker::cancel (window);
+    if (progressEnd.end != nullptr && (seen.contains (asked) || (BoxWorker::has (window) && standsStill)))
+        stoppedForMs = std::max (stoppedForMs, (juce::uint32) askAfterMs);
     if (stoppedForMs < (juce::uint32) askAfterMs)
     {
         if (notSaved.isNotEmpty()) // (below the export's own line)
@@ -1175,7 +1182,7 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
         const juce::Component::SafePointer<juce::AlertWindow> safe (box);
         if (box->getNumButtons() == 0)
             box->addButton ({}, 0);
-        auto* quit = box->getButton (0); // (it was Cancel, which has done all it can)
+        auto* quit = box->getButton (0); // (it was Cancel, which has done all it can; not clicked yet, it moves to the end)
         quit->setButtonText (tr ("Save a copy and quit"));
         quit->clearShortcuts();
         quit->onClick = [safe, &window] { // (the box is the window's own: while it is there, so is the window)
@@ -1196,6 +1203,8 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
             safe->getProperties().remove (failure);
             safe->getButton (1)->setEnabled (false);
         };
+        if (! told)
+            box->addButton (tr ("Cancel"), 2);
         keep->grabKeyboardFocus();
         crashguard::note ("an export does not stop" + (plugin.isNotEmpty() ? ": " + plugin.toStdString() + " is still in its block" : std::string()));
     }
@@ -1205,6 +1214,8 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
         say (who);
         return;
     }
+    if (auto* cancel = box->getButton (2); cancel != nullptr && told) // (the box is there again after the click: the file goes as soon as the drive answers)
+        cancel->setEnabled (false);
     if (auto* keep = box->getButton (1); keep != nullptr && ! waits && ! keep->isEnabled())
     {
         keep->setEnabled (true);

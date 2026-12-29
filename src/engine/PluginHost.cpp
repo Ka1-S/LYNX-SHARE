@@ -411,7 +411,12 @@ struct BoxWorkers
        #endif
     };
     std::mutex lock;
-    std::map<const juce::Thread*, std::unique_ptr<Clock>> clocks;
+    struct Worker
+    {
+        std::unique_ptr<Clock> clock;
+        BoxWorker* works = nullptr;
+    };
+    std::map<const juce::Thread*, Worker> workers;
     static BoxWorkers& get()
     {
         static auto* const all = new BoxWorkers(); // (never deleted: a worker may outlive the statics)
@@ -424,20 +429,33 @@ BoxWorker::BoxWorker (const juce::Thread& t) : thread (&t)
 {
     auto clock = std::make_unique<BoxWorkers::Clock>();
     const std::lock_guard<std::mutex> l (BoxWorkers::get().lock);
-    BoxWorkers::get().clocks[thread] = std::move (clock);
+    BoxWorkers::get().workers[thread] = { std::move (clock), this };
 }
 
 BoxWorker::~BoxWorker()
 {
     const std::lock_guard<std::mutex> l (BoxWorkers::get().lock);
-    BoxWorkers::get().clocks.erase (thread);
+    BoxWorkers::get().workers.erase (thread);
 }
 
 long long BoxWorker::cpuMs (const juce::Thread& t)
 {
     const std::lock_guard<std::mutex> l (BoxWorkers::get().lock); // (held while the clock is read: its thread is still there)
-    const auto it = BoxWorkers::get().clocks.find (&t);
-    return it != BoxWorkers::get().clocks.end() ? it->second->ms() : -1;
+    const auto it = BoxWorkers::get().workers.find (&t);
+    return it != BoxWorkers::get().workers.end() ? it->second.clock->ms() : -1;
+}
+
+bool BoxWorker::has (const juce::Thread& t)
+{
+    const std::lock_guard<std::mutex> l (BoxWorkers::get().lock);
+    return BoxWorkers::get().workers.contains (&t);
+}
+
+void BoxWorker::cancel (const juce::Thread& t)
+{
+    const std::lock_guard<std::mutex> l (BoxWorkers::get().lock); // (held: the worker is still there)
+    if (const auto it = BoxWorkers::get().workers.find (&t); it != BoxWorkers::get().workers.end())
+        it->second.works->stop.store (true, std::memory_order_release);
 }
 
 juce::String pluginStuckInBlock (double seconds)
