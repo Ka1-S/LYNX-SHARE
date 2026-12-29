@@ -4,7 +4,8 @@
 #   cancel            Cancel in an offline export, then a whole one      cancel-realtime   the same through the sound card (BlackHole 2ch)
 #   save              Cmd+Q during an export, "Save"                     save-realtime     the same in real time
 #   stuck-cancel      a plug-in that never comes back: Cancel, "Save a copy and quit", the next start offers the copy
-#   stuck-quit        the same plug-in: Cmd+Q, "Discard"
+#   stuck-quit        the same plug-in: Cmd+Q, "Discard": when its windows are gone, when the Dock no longer shows it as open, when it has ended
+#   stuck-quit-again  ... and 8 s later LYNX is opened again, as by its icon
 # Needs PY (a python with pyobjc-framework-Quartz) and DEMO (Demo.lynx). (bash 3.2: the Mac's own)
 set -uo pipefail
 app="$1/Contents/MacOS/LYNX"; mkdir -p "$2"; out="$(cd "$2" && pwd)"; label="$3"; rows="${4:-cancel cancel-realtime save save-realtime stuck-cancel stuck-quit}"
@@ -38,7 +39,7 @@ for k in $(seq "${TIMES:-2}"); do for r in $rows; do
     save) one "$r-$k" --rounds 1 --then close --save;;
     save-realtime) one "$r-$k" --rounds 1 --then close --save --realtime;;
     stuck-cancel) one "$r-$k" --rounds 1 --then stuck-cancel --turn "$k" --plugins "$out/plugins" --plugin Never;;
-    stuck-quit) one "$r-$k" --rounds 1 --then stuck-quit --plugins "$out/plugins" --plugin Never;;
+    stuck-quit|stuck-quit-again) one "$r-$k" --rounds 1 --then "$r" --plugins "$out/plugins" --plugin Never;;
   esac
 done; done
 echo "$label: $((tried - bad)) of $tried right"; [ $bad = 0 ]

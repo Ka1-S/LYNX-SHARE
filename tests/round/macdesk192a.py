@@ -17,7 +17,7 @@ def windows():
             continue
         b = w["kCGWindowBounds"]
         x, y, wide, high = (int(b[k]) for k in ("X", "Y", "Width", "Height"))
-        found.append({"id": int(w["kCGWindowNumber"]), "title": title, "rect": [x, y + (0 if "LYNX SHARE" in title else TITLE), x + wide, y + high]})
+        found.append({"id": int(w["kCGWindowNumber"]), "pid": int(w["kCGWindowOwnerPID"]), "title": title, "rect": [x, y + (0 if "LYNX SHARE" in title else TITLE), x + wide, y + high]})
     return found
 
 
@@ -65,3 +65,23 @@ def type_text(s):
 
 def picture(path):
     subprocess.run(["screencapture", "-x", str(path)], capture_output=True, timeout=30)
+
+
+def in_dock(pid):
+    """whether the Dock shows this process as an open program (its icon, with the dot)"""
+    from AppKit import NSRunningApplication
+    a = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+    return a is not None and not a.isTerminated() and a.activationPolicy() == 0
+
+
+def open_again(app, env):
+    """as a click on LYNX's icon in the Dock or the Finder does it: the system starts it, or brings a LYNX that runs to the front"""
+    args = ["open"] + [x for k, v in env.items() for x in ("--env", f"{k}={v}")] + [str(app)]
+    r = subprocess.run(args, capture_output=True, text=True, timeout=60)
+    return r.returncode, (r.stdout + r.stderr).strip()[-300:]
+
+
+def processes(program):
+    """the ids of all running processes of this very program file (LYNX's own, not its plug-in hosts)"""
+    out = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout
+    return sorted(int(x.split(None, 1)[0]) for x in out.splitlines() if x.split(None, 1)[1].startswith(str(program)) and "lynx-plugin-host" not in x)

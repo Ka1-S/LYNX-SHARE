@@ -468,12 +468,15 @@ def stop_stuck(r, watch):
     else:
         a = main_window()["rect"]
         click_close(a)
-        r["Discard clicked"] = until(lambda: press("text:Discard"), 15)
-        time.sleep(40)
-        sh("import", "-window", "root", out / f"{label}-closing.png")
+        until(lambda: there("text:Discard"), 15)
+        look = Quitting(m.proc)
+        r["Discard clicked"] = press("text:Discard")
+        t = look.start_at = time.time()
+        if mac:
+            quit_watched(r, look, t)
     until(lambda: m.proc.poll() is not None, 90)
     log = profile / "crash-history.log"
-    r.update({"ended after s": round(time.time() - t, 1), "code": m.proc.poll(), "thread killed by force": forced() - kills,
+    r.update({"ended after s": r.get("ended after s, watched") or round(time.time() - t, 1), "code": m.proc.poll(), "thread killed by force": forced() - kills,
               "crash files": [x.name for x in (profile / "autosave").glob("crash 2*.txt")],
               "files left": left(r),
               "log": log.read_text(errors="replace").splitlines()[-1:] if log.exists() else []})
@@ -498,6 +501,71 @@ def stop_stuck(r, watch):
     m.proc.wait(20)
 
 
+class Quitting(threading.Thread):
+    """round 192a: from the click on "Discard" on, 20 times a second: this process's windows, whether the Dock shows it as open, whether it still runs. (It was
+    looked at after a pause of 40 s: 0.1.35.1's "42 s" said no more than "within 42 s")"""
+
+    def __init__(self, proc):
+        super().__init__(daemon=True)
+        self.proc, self.start_at, self.seen, self.ended = proc, time.time(), [], None  # seen: (when, titles, in the Dock)
+        if mac:
+            self.start()
+
+    def run(self):
+        while self.ended is None:
+            now = time.time()
+            if self.proc.poll() is not None:
+                self.ended = now
+                break
+            try:
+                self.seen.append((now, [x["title"] for x in windows() if x.get("pid") == self.proc.pid], mac.in_dock(self.proc.pid)))
+            except Exception:
+                pass
+            time.sleep(0.05)
+
+    def gone(self, what):
+        """seconds from the click until `what` (1: windows, 2: the Dock) was there for the last time; it counts as gone with the process at the latest"""
+        last = max((x[0] for x in self.seen if x[what]), default=self.start_at)
+        return round(max(0.0, min(last, self.ended or last) - self.start_at), 2)
+
+
+def quit_watched(r, look, t):
+    again = then == "stuck-quit-again"
+    old, second = m.proc.pid, None
+    if again:
+        time.sleep(8)
+        if m.proc.poll() is None:  # (LYNX is started again while the old one still waits, by the Dock's way)
+            env = {k: v for k, v in m.env().items() if k.startswith(("LYNX_", "XDG_"))}
+            env["LYNX_CONTROL_DISCOVERY"] = str(m.profile / "control/again.json")
+            t2 = time.time()
+            r["opened again"] = mac.open_again(Path(app).parents[2], env)
+            up = until(lambda: next((x for x in mac.windows() if x["pid"] != old and "LYNX SHARE" in x["title"]), None) or m.proc.poll() is not None, 30)
+            second = next((x for x in mac.windows() if x["pid"] != old and "LYNX SHARE" in x["title"]), None)
+            r.update({"a new LYNX's window after s": round(time.time() - t2, 1) if second else None, "the old one still ran": m.proc.poll() is None, "processes": len(mac.processes(app))})
+            sh("import", "-window", "root", out / f"{label}-again.png")
+            if second:  # (it is a LYNX to work with: it answers, and is there a while later)
+                time.sleep(5)
+                try:
+                    c = ui_monkey.Client(m.profile / "control/again.json")
+                    r["the new one answers"] = bool(c.call("ui.window", {}))
+                except Exception as e:
+                    r["the new one answers"] = f"no: {e!r}"[:120]
+        else:
+            r["opened again"] = "not tried: the old one had ended"
+    for s in (3, 20, 40):
+        while time.time() - t < s and m.proc.poll() is None:
+            time.sleep(0.2)
+        if m.proc.poll() is None:
+            sh("import", "-window", "root", out / f"{label}-closing-{s}.png")
+    until(lambda: look.ended is not None, 100)
+    r.update({"windows gone after s": look.gone(1), "gone from the Dock after s": look.gone(2), "ended after s, watched": round(look.ended - t, 2) if look.ended else None,
+              "windows at 5 s": next((x[1] for x in look.seen if x[0] - t >= 5), [])})
+    if second:
+        r["the new one is still there"] = any(x["pid"] == second["pid"] for x in mac.windows())
+        subprocess.run(["kill", "-9", str(second["pid"])]) if second["pid"] in mac.processes(app) else None
+        time.sleep(2)
+
+
 def right(r):
     if "problem" in r or r.get("thread killed by force", 0):
         return False
@@ -513,6 +581,8 @@ def right(r):
                     and not any(t.startswith(("The project could not be saved", "Could not save")) for t in r["windows after it"] + r.get("windows then", [])))
     if "ended after s" in r:
         ok = r["code"] == 0 and not r["crash files"] and not r["files left"] and plugin in " ".join(r["log"])
+        if then == "stuck-quit-again":  # (started again while the old one still ends: a LYNX to work with, and nothing is lost by it)
+            return bool(ok and (r["opened again"] == "not tried: the old one had ended" or (r["a new LYNX's window after s"] and r["the new one answers"] is True and r["the new one is still there"])))
         if then == "stuck-quit":
             return bool(ok and r["ended after s"] <= 75 and r.get("next start") == "offers nothing")
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
