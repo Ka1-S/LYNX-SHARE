@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Round 192b: the box of work that nobody can stop, a zipped loop package or a DAWproject file being written: it has no Cancel (Linux, on $DISPLAY
-with a window manager; any build). The real program, the export through File > Export with real clicks (tests/round/packagekill192b.py).
+"""Round 192b: the box of a zipped loop package or a DAWproject file being written (Linux, on $DISPLAY with a window manager; any build). Up to 0.1.35.1
+nobody could stop it: it had no Cancel. The real program, the export through File > Export with real clicks (tests/round/packagekill192b.py).
 
   python3 boxstill192b.py <repo> <LYNX> <out folder> <label> --slow <fsync192b.so> [--rounds N] [--report-only]
 
@@ -13,7 +13,13 @@ writes at once and the wait for the disk is long. The box shows how far it is an
 "Could not save", or the DAWproject export's own), nothing left on the drive, the old file under the name untouched.
 "fast" (--rows fast, and only that): how long the write of 500 MB takes.
 "decodes" (--long <file.wv>): a DAWproject file from a song with a twenty-minute WavPack sample, which has to be decoded and packed again (FLAC), on a computer so
-slow that this takes a minute and more (LYNX is stopped nine tenths of the time, by signals). The box names the sample and offers nothing; the file is whole at the end."""
+slow that this takes a minute and more (LYNX is stopped nine tenths of the time, by signals). The box names the sample and offers nothing; the file is whole at the end.
+"cancel" (--rows cancel, and only these): a click on Cancel eight seconds after the box came. The box goes within one step of the write (12 s; most of it is the wait for
+the disk in even rounds), without another box; nothing is left of the new file, the one that was there under the name is untouched, LYNX goes on and quits normally.
+  "cancel, package" / "cancel, dawproject": the slow disk of "works". "cancel, decodes": the long sample of "decodes", while it is decoded (30 s, on that slow computer).
+  "cancel, still": the disk answers after 45 s only; even rounds click Cancel once the offer is there, odd ones before: "Save a copy and quit" is offered all the
+  same, and when the disk answers the box goes and the file is dropped.
+  "quit, package": a quit on the slow disk is not a Cancel: the file is written to its end, then LYNX ends."""
 import json, os, signal, struct, sys, threading, time, zipfile
 from pathlib import Path
 
@@ -98,22 +104,146 @@ class Next(pk.Lynx):
             raise RuntimeError(f"the next start did not come up (exit {self.p.poll()})")
 
 
-def works(kind, n):
-    folder = pk.out / f"works-{kind}{n}"
-    target = folder / f"files/Kept{pk.KINDS[kind][1]}"
-    target.parent.mkdir(parents=True)
+def slow_song(folder, data, **disk):
+    """LYNX with a song that has a sample of `data` bytes, on a disk that takes 16 ms for each 16 KB of the new file"""
     wav, song = folder / "long.wav", folder / "Late Bus long.lynx"
-    data = 60 * 1000 * 1000
     with wav.open("wb") as f:
         f.write(b"RIFF" + struct.pack("<I", 36 + data) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 2, 48000, 192000, 4, 16) + b"data" + struct.pack("<I", data))
         f.write(os.urandom(data))  # (nothing a zip can make smaller)
     song.write_text(json.dumps(with_samples(json.loads(pk.song.read_text()), [wav])))
     pk.song, before = song, pk.song
-    r = {}
     try:
-        x = pk.Lynx(folder, "A", preload={"SLOW192B_US": "16000", "SLOW192B_S": "0", **({} if n % 2 else {"SLOW192B_CACHED": "1"})})
+        return pk.Lynx(folder, "A", preload={"SLOW192B_US": "16000", "SLOW192B_S": "0", **disk})
     finally:
         pk.song = before
+
+
+def dropped(x, folder, target, clicked, limit):
+    """after a click on Cancel: what is left, and whether LYNX goes on"""
+    r = {"the box was gone after, s": round(time.time() - clicked, 1) if pk.until(lambda: not x.shows("text:Cancel") and not x.shows(OFFER), limit + 20, 0.2) else None}
+    time.sleep(3)
+    pk.picture(folder, "A-cancelled")
+    r["another box"] = bool(x.shows("text:OK"))
+    r["files there"] = sorted(p.name for p in target.parent.iterdir())
+    r["the old file is untouched"] = target.exists() and target.read_bytes() == b"the file that was there"
+    r["LYNX answers"] = bool(x.m.call("session.inspect"))
+    x.m.call("app.quit", {"discard": True}, timeout_ok=True)
+    pk.until(lambda: x.p.poll() is not None, 30)
+    r["quits with"] = x.p.poll()
+    r["right"] = (r["the box was gone after, s"] is not None and r["the box was gone after, s"] <= limit and not r["another box"] and r["files there"] == [target.name]
+                  and r["the old file is untouched"] and r["LYNX answers"] and r["quits with"] == 0)
+    return r
+
+
+def there(folder, kind):
+    target = folder / f"files/Kept{pk.KINDS[kind][1]}"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"the file that was there")
+    return target
+
+
+def cancel(kind, n):
+    folder = pk.out / f"cancel-{kind}{n}"
+    target = there(folder, kind)
+    x = slow_song(folder, 60 * 1000 * 1000, **({} if n % 2 else {"SLOW192B_CACHED": "1"}))
+    try:
+        if why := pk.export(x, kind, target):
+            return {"problem": why}
+        time.sleep(8)
+        pk.picture(folder, "A-writes")
+        if not any(p.name.startswith(".Kept_temp") for p in target.parent.iterdir()):
+            return {"problem": "it was not being written after 8 s"}
+        t = time.time()
+        if not x.press("text:Cancel"):
+            return {"right": False, "Cancel": "there is none"}
+        return dropped(x, folder, target, t, 12)
+    finally:
+        x.end()
+
+
+def cancel_still(kind, n):
+    folder = pk.out / f"cancel-still-{kind}{n}"
+    target = there(folder, kind)
+    r, x = {}, pk.Lynx(folder, "A", preload={"SLOW192B_S": "45"})
+    try:
+        if why := pk.export(x, kind, target):
+            return {"problem": why}
+        if not pk.until(lambda: "slow192b:" in (folder / "A.out").read_text(errors="replace"), 60, 0.05):
+            return {"problem": "the disk was not asked for the new file"}
+        t = time.time()
+        if n % 2:
+            time.sleep(2)
+            if not x.press("text:Cancel"):
+                return {"right": False, "Cancel": "there is none"}
+        r["offered after, s"] = round(time.time() - t, 1) if pk.until(lambda: x.shows(OFFER), 40, 0.3) else None
+        pk.picture(folder, "A-offered")
+        if not n % 2 and not x.press("text:Cancel"):
+            return {**r, "right": False, "Cancel": "there is none next to the offer"}
+        r.update(dropped(x, folder, target, t + 45, 5))
+    finally:
+        x.end()
+    return {**r, "right": r["right"] and 25 <= (r["offered after, s"] or 0) <= 36}
+
+
+def cancel_decodes(n):
+    folder = pk.out / f"cancel-decodes{n}"
+    target = there(folder, "dawproject")
+    song = folder / "Late Bus long.lynx"
+    song.write_text(json.dumps(with_samples(json.loads(pk.song.read_text()), [long])))
+    pk.song, before = song, pk.song
+    try:
+        x = pk.Lynx(folder, "A")
+    finally:
+        pk.song = before
+    slow = threading.Event()
+    try:
+        time.sleep(15)
+        if why := pk.export(x, "dawproject", target):
+            return {"problem": why}
+        threading.Thread(target=throttle, args=(x, slow), daemon=True).start()
+        time.sleep(8)
+        pk.picture(folder, "A-decodes")
+        if any(p.name.startswith(".Kept_temp") for p in target.parent.iterdir()) or target.stat().st_size > 100:
+            return {"problem": "it was decoded before the click"}
+        t = time.time()
+        if not x.press("text:Cancel"):
+            return {"right": False, "Cancel": "there is none"}
+        return dropped(x, folder, target, t, 30)
+    finally:
+        slow.set()
+        time.sleep(0.3)
+        if x.p.poll() is None:
+            os.kill(x.p.pid, signal.SIGCONT)
+        x.end()
+
+
+def quits(kind, n):
+    folder = pk.out / f"quit-{kind}{n}"
+    target = there(folder, kind)
+    data = 20 * 1000 * 1000
+    x = slow_song(folder, data)
+    try:
+        if why := pk.export(x, kind, target):
+            return {"problem": why}
+        time.sleep(4)
+        if target.stat().st_size > 100:
+            return {"problem": "it was written before the quit"}
+        t = time.time()
+        x.m.call("app.quit", {"discard": True}, timeout_ok=True)
+        r = {"ended after, s": round(time.time() - t, 1) if pk.until(lambda: x.p.poll() is not None, 90) else None, "code": x.p.poll()}
+    finally:
+        x.end()
+    r["files there"] = sorted(p.name for p in target.parent.iterdir())
+    r["whole"] = zipfile.is_zipfile(target) and zipfile.ZipFile(target).testzip() is None and target.stat().st_size > data
+    return {**r, "right": r["whole"] and r["code"] == 0 and r["files there"] == [target.name]}
+
+
+def works(kind, n):
+    folder = pk.out / f"works-{kind}{n}"
+    target = folder / f"files/Kept{pk.KINDS[kind][1]}"
+    target.parent.mkdir(parents=True)
+    data, r = 60 * 1000 * 1000, {}
+    x = slow_song(folder, data, **({} if n % 2 else {"SLOW192B_CACHED": "1"}))
     try:
         if why := pk.export(x, kind, target):
             return {**r, "problem": why}
@@ -135,6 +265,15 @@ def works(kind, n):
     return {**r, "right": offered is None}
 
 
+def throttle(x, over):
+    """LYNX runs a tenth of the time"""
+    while not over.is_set() and x.p.poll() is None:
+        os.kill(x.p.pid, signal.SIGSTOP)
+        time.sleep(0.18)
+        os.kill(x.p.pid, signal.SIGCONT)
+        time.sleep(0.02)
+
+
 def decodes(n):
     folder = pk.out / f"decodes{n}"
     target = folder / "files/Kept.dawproject"
@@ -147,18 +286,11 @@ def decodes(n):
         x = pk.Lynx(folder, "A")
     finally:
         pk.song = before
-
-    def throttle():
-        while not slow.is_set() and x.p.poll() is None:
-            os.kill(x.p.pid, signal.SIGSTOP)
-            time.sleep(0.18)
-            os.kill(x.p.pid, signal.SIGCONT)
-            time.sleep(0.02)
     try:
         time.sleep(15)  # (the song's own load of that sample is over)
         if why := pk.export(x, "dawproject", target):
             return {**r, "problem": why}
-        threading.Thread(target=throttle, daemon=True).start()
+        threading.Thread(target=throttle, args=(x, slow), daemon=True).start()
         t, offered, picture = time.time(), None, False
         while time.time() - t < 600 and not target.exists() and x.p.poll() is None:
             if offered is None and x.shows(OFFER):
@@ -284,8 +416,10 @@ def full(kind, n):
 
 long = Path(pk.option("--long")).resolve() if pk.option("--long") else None
 results = []
-for row, do in [(f"full, {k}", lambda n, k=k: full(k, n)) for k in pk.KINDS] if pk.option("--rows") == "full" else [(f"fast, {k}, {d}", lambda n, k=k, d=d: fast(k, d, n)) for k in pk.KINDS for d in ("own disk", "hard disk")] if pk.option("--rows") == "fast" else [(f"still, {k}", lambda n, k=k: still(k, n)) for k in pk.KINDS] + [(f"works, {k}", lambda n, k=k: works(k, n)) for k in pk.KINDS] + ([("decodes", decodes)] if long else []):
-    for n in range(1, (pk.rounds if row.startswith(("still", "fast", "full")) else 2) + 1):
+CANCELS = [(f"cancel, {k}", lambda n, k=k: cancel(k, n)) for k in pk.KINDS] + [("cancel, still", lambda n: cancel_still(("package", "dawproject")[(n - 1) // 2 % 2], n))] + \
+    ([("cancel, decodes", cancel_decodes)] if long else []) + [("quit, package", lambda n: quits("package", n))]
+for row, do in CANCELS if pk.option("--rows") == "cancel" else [(f"full, {k}", lambda n, k=k: full(k, n)) for k in pk.KINDS] if pk.option("--rows") == "full" else [(f"fast, {k}, {d}", lambda n, k=k, d=d: fast(k, d, n)) for k in pk.KINDS for d in ("own disk", "hard disk")] if pk.option("--rows") == "fast" else [(f"still, {k}", lambda n, k=k: still(k, n)) for k in pk.KINDS] + [(f"works, {k}", lambda n, k=k: works(k, n)) for k in pk.KINDS] + ([("decodes", decodes)] if long else []):
+    for n in range(1, (pk.rounds if row.startswith(("still", "fast", "full", "cancel", "quit")) else 2) + 1):
         try:
             r = do(n)
         except Exception as e:
