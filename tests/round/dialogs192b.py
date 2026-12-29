@@ -1286,7 +1286,15 @@ def case_places():
 
     def copy_dialog():
         before = {x["id"] for x in windows()}
-        why = press_text("menu:File") or press_text("menu:Save a copy for an older LYNX...")
+        entry = "menu:Save a copy for an older LYNX..."
+        for _ in range(3):  # (the first click after a dialog may only bring LYNX's window forward)
+            why = press_text("menu:File")
+            end = time.time() + 3
+            while not why and time.time() < end and not (m.call("ui.find", {"target": entry}, timeout_ok=True) or {}).get("found"):
+                time.sleep(0.2)
+            why = why or press_text(entry)
+            if not why:
+                break
         box = None if why else new_window(before)
         if box is None:
             return None, why or "no window for the copy"
