@@ -11310,6 +11310,8 @@ public:
         if (! settingsWritten)
             lynx::crashguard::note ("settings still being written at the end, after 60 s");
         quitMark ("quit: settings written");
+        if (! settingsWritten)
+            lynx::safewrite::LaterWriter::get().leaveUnfinished (2000); // (round 192a; LYNX ends without its destructors below)
 
         // round 192b: "Restart now": the new LYNX starts here, not while this one still had its window and its last settings to write
         if (lynx::platform::relaunchWanted() && ! lynx::platform::relaunchApp())
@@ -11326,11 +11328,7 @@ public:
         // waited for it for good, and LYNX stayed as a process without a window)
         if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || lynx::linuxSystemChecksLeft() > 0
             || lynx::cloud::leftBehind() || ! settingsWritten)
-        {
-            if (! settingsWritten)
-                lynx::safewrite::LaterWriter::get().leaveUnfinished (2000);
             lynx::crashguard::exitNow (getApplicationReturnValue());
-        }
     }
 
     // Round 192b: an export's thread that never ends (a plugin that does not come back from its block; ui/WindowOwner.cpp). It still
