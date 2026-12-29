@@ -15922,6 +15922,8 @@ countries: jp
 "A shortcut pressed while a menu is open closes it and runs." = "メニューを開いているときに押したショートカットは、メニューを閉じて実行されます。"
 "Pop-out button on docked plugin windows (LYNX)" = "ドッキングしたプラグインウィンドウの切り離しボタン (LYNX)"
 "A docked plugin window's title strip has a button that pops it out into a window of its own, which you can move anywhere, even outside LYNX; a popped-out window's header has one to dock it back. FL Studio has only its menu's Detached item, which stays. Its only switch is here." = "ドッキングしたプラグインウィンドウのタイトル帯に、専用ウィンドウへ切り離すボタンがあり、LYNX の外も含めどこへでも移動できます。切り離したウィンドウのヘッダーには、ドッキングに戻すボタンがあります。FL Studio にはメニューの「切り離し」項目しかなく、それは残ります。スイッチはここだけです。"
+"Remember drawn plugin window sizes (LYNX)" = "ドラッグで変えたプラグインウィンドウのサイズを記憶 (LYNX)"
+"The window of one of LYNX's instruments that you drew larger or smaller opens at that size again, also after the project is saved and opened. Off: it opens where it was, at its usual size, as Patcher does in FL Studio. Its only switch is here." = "ドラッグで大きく、または小さくしたLYNXのインストゥルメントのウィンドウが、プロジェクトを保存して開いた後も、そのサイズでまた開きます。オフ：FL StudioのPatcherと同じく、元の位置に通常のサイズで開きます。スイッチはここだけです。"
 "FL-exact menus" = "FL と同じメニュー"
 "Puts the menu bar back as it was before LYNX's own sections: Layout style in the middle of View, Welcome... in Help without Work like or What LYNX can do, and no LYNX SHARE groups in Add, Options, Tools and File › Export. The FL-exact button turns it on. Its only switch is here." = "メニューバーを LYNX 独自のセクションより前の状態に戻します: 表示の途中にレイアウトスタイル、ヘルプにはようこそ... (作業スタイルと LYNX でできることはなし)、追加、オプション、ツール、ファイル › エクスポートに LYNX SHARE のグループなし。「FL と同じ」ボタンでオンになります。スイッチはここだけです。"
 "Plugin windows float. Change it: Settings › General." = "プラグインウィンドウはフローティングです。変更: 設定 › 全般。"

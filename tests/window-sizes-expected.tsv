@@ -2,7 +2,9 @@
 # window as the report names it <tab> old size <tab> new size <tab> reason. Look at the window before you add a line.
 # A line does nothing any more once the baseline has the new size: clear them out when a release is the new baseline.
 instrument hat	728 x 182	491 x 182	kept empty space of the window before it on that channel (the snare's); now its page's size (round 192c, 0.1.36)
+instrument hat	683 x 182	491 x 182	the same on a small screen, where the empty space was cut to its width (1024 x 768 at 150 %) (round 192c, 0.1.36)
 instrument clap	728 x 182	499 x 182	kept empty space of the window before it on that channel (the snare's); now its page's size (round 192c, 0.1.36)
+instrument clap	683 x 182	499 x 182	the same on a small screen, where the empty space was cut to its width (1024 x 768 at 150 %) (round 192c, 0.1.36)
 instrument audioClip	698 x 701	698 x 534	kept empty space of the window before it on that channel (the sampler's); now its page's size (round 192c, 0.1.36)
 instrument LYNX Soundfont	800 x 560	800 x 546	kept empty space of the window before it on that channel (MIDI Out's); now its page's size (round 192c, 0.1.36)
 File > Export > For other apps...	542 x 380	542 x 358	its title stood twice, in the title bar and in the window; the second is gone, and its row with it (issue #562, round 193b, 0.1.36)

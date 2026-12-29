@@ -7,6 +7,7 @@
 #include "engine/PluginSandbox.h"
 #include "core/HostKeyGate.h"
 #include "ui/NativeChild.h"
+#include "ui/WindowPlaces.h"
 #include "ui/Workspace.h"
 #include "core/DockStack.h"
 #include "core/LayoutStyle.h"
@@ -1451,6 +1452,86 @@ void keepAboveMainWindow (juce::Component& window)
     applyOwnership (window);
 }
 
+namespace
+{
+bool proportionOn = true;
+}
+void setKeepsProportionForTest (bool on) { proportionOn = on; }
+bool keepsProportionNow() noexcept { return proportionOn; }
+
+juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juce::Point<int> room, bool kept)
+{
+    const juce::Point<int> cut (juce::jmin (size.x, room.x), juce::jmin (size.y, room.y));
+    const auto* keeps = dynamic_cast<KeepsProportion*> (&window);
+    if (keeps == nullptr || ! proportionOn)
+        return cut;
+    const auto page = keeps->proportionPage();
+    auto* resizable = dynamic_cast<juce::ResizableWindow*> (&window);
+    if (cut == size && ! (kept && page.always))
+    {
+        const auto* limits = kept && resizable != nullptr ? resizable->getConstrainer() : nullptr;
+        return limits == nullptr ? cut : juce::Point<int> (juce::jmax (cut.x, juce::jmin (limits->getMinimumWidth(), room.x)), juce::jmax (cut.y, juce::jmin (limits->getMinimumHeight(), room.y)));
+    }
+    juce::BorderSize<int> border;
+    if (resizable != nullptr)
+        border = resizable->getContentComponentBorder();
+    const auto besideX = border.getLeftAndRight(), besideY = border.getTopAndBottom() + page.fixedHeight;
+    if (page.width <= 0 || page.height <= 0)
+        return cut;
+    const auto factorIn = [&] (juce::Point<int> s) { return juce::jmin ((s.x - besideX) / (double) page.width, (s.y - besideY) / (double) page.height); };
+    auto factor = factorIn (cut);
+    if (kept && page.most > 0.0)
+        factor = juce::jmin (juce::jlimit (page.least, page.most, factor), factorIn (room));
+    if (factor <= 0.0)
+        return cut;
+    const juce::Point<int> fitted (juce::jmin (room.x, juce::roundToInt (page.width * factor) + besideX), juce::jmin (room.y, juce::roundToInt (page.height * factor) + besideY));
+    return cut == size && std::abs (size.x - fitted.x) <= 2 && std::abs (size.y - fitted.y) <= 2 ? size : fitted; // (a rounding of the kept size)
+}
+
+namespace
+{
+const juce::Identifier wantedWidth ("lynxWantedWidth"), wantedHeight ("lynxWantedHeight"), fittedWidth ("lynxFittedWidth"), fittedHeight ("lynxFittedHeight");
+}
+
+ShownPage shownPage (const juce::Component& window)
+{
+    const auto* keeps = dynamic_cast<const KeepsProportion*> (&window);
+    if (keeps == nullptr)
+        return {};
+    const auto page = keeps->proportionPage();
+    if (page.width <= 0 || page.height <= 0)
+        return {};
+    juce::BorderSize<int> border;
+    if (auto* resizable = dynamic_cast<const juce::ResizableWindow*> (&window))
+        border = resizable->getContentComponentBorder();
+    return { { page.width, page.height }, { border.getLeftAndRight(), border.getTopAndBottom() + page.fixedHeight }, page.kind };
+}
+
+juce::Point<int> wantedSize (const juce::Component& window)
+{
+    const auto& p = window.getProperties();
+    const juce::Point<int> now (window.getWidth(), window.getHeight());
+    // (a window manager may round by a pixel or two)
+    if (! p.contains (wantedWidth) || std::abs ((int) p[fittedWidth] - now.x) > 2 || std::abs ((int) p[fittedHeight] - now.y) > 2)
+        return now;
+    return { (int) p[wantedWidth], (int) p[wantedHeight] };
+}
+
+void noteFitted (juce::Component& window, juce::Point<int> wanted, juce::Point<int> fitted)
+{
+    auto& p = window.getProperties();
+    if (wanted == fitted || ! proportionOn)
+    {
+        for (const auto& name : { wantedWidth, wantedHeight, fittedWidth, fittedHeight })
+            p.remove (name);
+        return;
+    }
+    p.set (wantedWidth, wanted.x);
+    p.set (wantedHeight, wanted.y);
+    p.set (fittedWidth, fitted.x);
+    p.set (fittedHeight, fitted.y);
+}
+
 void fitWindowOnScreen (juce::Component& window)
 {
     if (! window.isOnDesktop() || ! window.isVisible() || nativechild::isAttached (window)) // (docked: placed in the workspace)
@@ -1476,14 +1557,17 @@ void fitWindowOnScreen (juce::Component& window)
     auto content = bounds;
     if (resizable != nullptr && resizable->isResizable())
     {
-        auto w = juce::jmin (content.getWidth(), area.getWidth() - frame.getLeftAndRight());
-        auto h = juce::jmin (content.getHeight(), area.getHeight() - frame.getTopAndBottom());
+        const auto keeps = proportionOn && dynamic_cast<KeepsProportion*> (&window) != nullptr;
+        const juce::Point<int> now (content.getWidth(), content.getHeight()), wanted = keeps ? wantedSize (window) : now;
+        auto [w, h] = sizeWithin (window, wanted, { area.getWidth() - frame.getLeftAndRight(), area.getHeight() - frame.getTopAndBottom() }, wanted != now);
         if (auto* limits = resizable->getConstrainer())
         {
             w = juce::jmax (w, limits->getMinimumWidth());
             h = juce::jmax (h, limits->getMinimumHeight());
         }
         content.setSize (juce::jmax (1, w), juce::jmax (1, h));
+        if (keeps)
+            noteFitted (window, wanted, { content.getWidth(), content.getHeight() });
     }
     const auto outer = frame.addedTo (content);
     const auto placed = windowfit::place ({ outer.getX(), outer.getY(), outer.getWidth(), outer.getHeight() },
@@ -2206,6 +2290,11 @@ juce::Rectangle<int> dockedFit (juce::Component& window, juce::Rectangle<int> r,
         auto best = r.withSize ((int) std::floor (r.getWidth() * factor), (int) std::floor (r.getHeight() * factor));
         c->checkBounds (best, old, { -(1 << 20), -(1 << 20), 1 << 21, 1 << 21 }, false, false, true, true);
         best.setPosition (old.getPosition());
+        if (keepsProportionNow() && dynamic_cast<KeepsProportion*> (&window) != nullptr) // (round 192c: the page's own proportion)
+        {
+            const auto size = sizeWithin (window, { old.getWidth(), old.getHeight() }, { area.getWidth(), area.getHeight() });
+            best = old.withSize (juce::jmax (size.x, c->getMinimumWidth()), juce::jmax (size.y, c->getMinimumHeight()));
+        }
         if (! fits (best) || best.isEmpty())
             best = shrunk (true, true);
         for (const auto [bottom, right] : { std::pair { true, false }, std::pair { false, true } })

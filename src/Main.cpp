@@ -3692,6 +3692,24 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round192cfittest")) // round 192c: a window made smaller has its page's proportion (src/Round192cFitCheck.inc)
+        {
+            const auto i = args.indexOf ("--round192cfittest");
+            juce::String log, result;
+            try
+            {
+                result = round192cFitCheck (log, i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? juce::File (args[i + 2].unquoted()) : juce::File());
+            }
+            catch (const std::exception& e)
+            {
+                log << "FAIL threw: " << e.what() << "\n";
+                result = "FAILED";
+            }
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round192cfit=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round191ztest")) // round 191z: #540 the note fine pitch in the .lynx and the older copies (src/Round191zCheck.inc)
         {
             juce::String log, result;
@@ -16460,6 +16478,8 @@ private:
         const auto round191zResult = LYNX_SELFTEST_CHECK (round191zCheck (round191zLog));
         juce::String lanes192cLog; // round 192c: the Playlist's automation clips in the Piano roll's lane (src/Lanes192cCheck.inc)
         const auto lanes192cResult = LYNX_SELFTEST_CHECK (lanes192cCheck (lanes192cLog));
+        juce::String round192cFitLog; // round 192c: a window made smaller has its page's proportion (src/Round192cFitCheck.inc)
+        const auto round192cFitResult = LYNX_SELFTEST_CHECK (round192cFitCheck (round192cFitLog));
         juce::String round192cPlaceLog; // round 192c: a channel's own window has its page's size (src/Round192cPlaceCheck.inc)
         const auto round192cPlaceResult = LYNX_SELFTEST_CHECK (round192cPlaceCheck (round192cPlaceLog));
         juce::String round192cLog; // round 192c: the faults of Helix's page (src/Round192cCheck.inc)
@@ -18381,6 +18401,7 @@ private:
                         && round191zResult == "OK" // (round 191z)
                         && lanes192cResult == "OK" // (round 192c)
                         && round192cPlaceResult == "OK" // (round 192c)
+                        && round192cFitResult == "OK" // (round 192c)
                         && round192cResult == "OK" // (round 192c)
                         && round192cUndoResult == "OK" // (round 192c)
                         && round192cButtonsResult == "OK" // (round 192c, fix 711)
@@ -18554,6 +18575,7 @@ private:
                << "round191u=" << round191uResult << (round191uResult == "OK" ? juce::String() : " | " + round191uLog.replace ("\n", "; ")) << "\n"
                << "round191kc=" << round191kcResult << (round191kcResult == "OK" ? juce::String() : " | " + round191kcLog.replace ("\n", "; ")) << "\n"
                << "lanes192c=" << lanes192cResult << (lanes192cResult == "OK" ? juce::String() : " | " + lanes192cLog.replace ("\n", "; ")) << "\n"
+               << "round192cfit=" << round192cFitResult << (round192cFitResult == "OK" ? juce::String() : " | " + round192cFitLog.replace ("\n", "; ")) << "\n"
                << "round192cplace=" << round192cPlaceResult << (round192cPlaceResult == "OK" ? juce::String() : " | " + round192cPlaceLog.replace ("\n", "; ")) << "\n"
                << "round191z=" << round191zResult << (round191zResult == "OK" ? juce::String() : " | " + round191zLog.replace ("\n", "; ")) << "\n"
                << "round192c=" << round192cResult << (round192cResult == "OK" ? juce::String() : " | " + round192cLog.replace ("\n", "; ")) << "\n"
@@ -30252,6 +30274,7 @@ private:
 #include "Round192cUndoCheck.inc" // round 192c: an open instrument page follows undo, redo and presets
 #include "Round191zCheck.inc" // round 191z: #540 the note fine pitch (±1200 cents) in the .lynx and the older copies
 #include "Lanes192cCheck.inc" // round 192c: the Playlist's automation clips in the Piano roll's lane
+#include "Round192cFitCheck.inc" // round 192c: a window made smaller to fit the screen has its page's proportion
 #include "Round192cPlaceCheck.inc" // round 192c: a channel's own window has its page's size
 #include "Round192cButtonsCheck.inc" // round 192c: JUCE fix 711, a title bar button needs its own press
 #include "Round191fCheck.inc" // round 191f: JUCE fix 491, quitting with a native file dialog open

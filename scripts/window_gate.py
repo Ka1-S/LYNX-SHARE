@@ -13,6 +13,10 @@ Rules (a FAIL blocks the release; a LOOK is for the release round's eyes, with t
   FAIL  paint of the first frame: instructions +3 % and +0.5 M
   FAIL  size changed, unless tests/window-sizes-expected.tsv has that very change with a reason (round 192c: every instrument
         window opened at the size of the one before it, and the job was green)
+        One rule accepts a size without a line: the old window was larger than the free screen, the new one fits, has its page's
+        proportion (no empty strip beside the page) and is as large as the screen allows. The free screen and the page's size come
+        from the build itself ("# page" lines); a build without them has no such rule
+  FAIL  a window with a "# page" line has a strip empty beside its page, or is smaller than page and screen allow
   LOOK  first open: instructions +10 % (caches, first decode)
   LOOK  an expected change of size, with its reason; a size that differs in one of the two runs only; pixels changed (only windows whose hash is the same in both runs of each build: animated ones are
         not compared); a new window
@@ -70,6 +74,34 @@ def expected_sizes(path):
     return known
 
 
+def pages(path):
+    """{window: (page width, height, what is beside the page in x and y, free screen width, height)}: the "# page" lines of a report"""
+    known = {}
+    for line in open(path, encoding="utf-8", errors="replace"):
+        cells = line.rstrip("\n").split("\t")
+        if cells[0] == "# page" and len(cells) == 8:
+            known[cells[1]] = tuple(int(c) for c in cells[2:])
+    return known
+
+
+def fitted(size, page):
+    """how a window of `size` lies around its page on that screen: (what is wrong with it or "", the largest size the screen allows)"""
+    width, height, beside_x, beside_y, room_x, room_y = page
+    if width <= 0 or height <= 0 or room_x <= 0 or room_y <= 0:
+        return "no page or no screen in its line", (0, 0)
+    factor = min(1.0, (room_x - beside_x) / width, (room_y - beside_y) / height)
+    best = (round(width * factor) + beside_x, round(height * factor) + beside_y)
+    scale = min((size[0] - beside_x) / width, (size[1] - beside_y) / height)
+    strip = (size[0] - beside_x - width * scale, size[1] - beside_y - height * scale)
+    if size[0] > room_x or size[1] > room_y:
+        return "larger than the free screen", best
+    if max(strip) > 3:
+        return f"a strip of {strip[0]:.0f} x {strip[1]:.0f} empty beside the page", best
+    if size[0] < best[0] - 3 or size[1] < best[1] - 3:
+        return f"smaller than it has to be ({best[0]} x {best[1]} fits)", best
+    return "", best
+
+
 def grew(new, old, rel, absolute):
     return new >= 0 and old > 0 and new > old * (1 + rel) and new - old > absolute
 
@@ -88,7 +120,8 @@ def main():
     bases = [read(f) for f in a.base]
     pairs = list(zip(heads, bases)) or [(heads[0], bases[0])]
     names = sorted(set().union(*[set(b) for b in bases]) | set().union(*[set(h) for h in heads]))
-    fails, looks, lines = [], [], []
+    known_pages = pages(a.head[0])
+    fails, looks, lines, screens = [], [], [], []
     measured = 0
 
     def stable_hash(runs, name):
@@ -127,12 +160,26 @@ def main():
         if changed:
             old, new = changed[0]
             reason = known_sizes.get((name, old, new))
+            page = known_pages.get(name)
+            was, now = (tuple(int(n) for n in size.split(" x ")) for size in (old, new))
+            wrong, best = fitted(now, page) if page else ("", (0, 0))
+            whole = page is not None and (page[0] + page[2], page[1] + page[3])
+            too_large = page is not None and (was[0] > page[4] or was[1] > page[5])
             if reason:
                 looks.append(f"LOOK {name}: size {old} -> {new}, expected: {reason}")
+            elif page and not wrong and too_large and best != whole:
+                looks.append(f"LOOK {name}: size {old} -> {new}, by the rule: the old one was larger than the free screen ({page[4]} x {page[5]}), "
+                             f"the new one is the largest that fits with the proportion of its page ({page[0]} x {page[1]})")
             elif len(changed) < len(sizes):
                 looks.append(f"LOOK {name}: size {old} -> {new} in one of {len(sizes)} runs")
             else:
                 fails.append(f"FAIL {name}: size {old} -> {new} (expected? a line with the reason in {a.sizes.name})")
+        if name in known_pages:
+            page = known_pages[name]
+            wrong = fitted((h0["width"], h0["height"]), page)[0]
+            screens.append(f"| {name} | {page[0]} x {page[1]} | {page[4]} x {page[5]} | {b0['width']} x {b0['height']} | {h0['width']} x {h0['height']} | {wrong or 'fits'} |")
+            if wrong:
+                fails.append(f"FAIL {name}: {h0['width']} x {h0['height']}, {wrong}; page {page[0]} x {page[1]}, free screen {page[4]} x {page[5]}")
         hb, hh = stable_hash(bases, name), stable_hash(heads, name)
         if hb and hh and hb != hh and hb != "none":
             looks.append(f"LOOK {name}: pixels changed ({hb} -> {hh})")
@@ -145,8 +192,10 @@ def main():
     md += [f"- {x}" for x in fails + looks] + [""]
     md += ["| Window | Size | 2nd open instr (base) | (head) | paint instr (base) | (head) | 2nd ms (base) | (head) | pixels |",
            "|---|---|---:|---:|---:|---:|---:|---:|---|"] + lines
-    open(a.out, "w", encoding="utf-8").write("\n".join(md) + "\n")
-    print("\n".join(md[:4 + len(fails) + len(looks)]))
+    around = ["", f"windows with a page of a fixed proportion: {len(screens)}", "",
+              "| Window | Its page | Free screen | Size (baseline) | Size (head) | |", "|---|---|---|---|---|---|"] + screens if screens else []
+    open(a.out, "w", encoding="utf-8").write("\n".join(md + around) + "\n")
+    print("\n".join(md[:4 + len(fails) + len(looks)] + around))
     return 1 if fails else 0
 
 
