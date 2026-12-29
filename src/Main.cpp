@@ -11472,8 +11472,8 @@ public:
         if (! lynx::safewrite::flushPendingWrites (10000))
             lynx::crashguard::note ("settings still being written at the end");
         lynx::crashguard::endSession();
-        if (startsAgain) // (all of this LYNX's own is written)
-            lynx::platform::relaunchApp (opensThen);
+        if (startsAgain && ! lynx::platform::relaunchApp (opensThen)) // (all of this LYNX's own is written)
+            lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log").appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  opened again while it still ended, but the new LYNX could not be started\n");
         lynx::crashguard::exitNow (0);
     }
 
