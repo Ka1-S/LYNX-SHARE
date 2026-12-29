@@ -25,6 +25,9 @@ import zlib
 
 app, out, who = sys.argv[1], sys.argv[2], sys.argv[3]
 layout = sys.argv[4] if len(sys.argv) > 4 else "us"
+# "oldkey": a profile from 0.1.35.1 on Linux, where recording Numpad + in the Shortcut manager saved "+" (JUCE gave the
+# keypad as the main keyboard's characters): the metronome on it. Numpad + must still switch the metronome
+mode = sys.argv[5] if len(sys.argv) > 5 else "keys"
 here = os.path.dirname(os.path.abspath(__file__))
 windows = os.name == "nt"
 os.makedirs(out, exist_ok=True)
@@ -179,6 +182,8 @@ os.makedirs(os.path.join(prof, "LYNX"))
 for name, text in (("setup-done.txt", "done\n"), ("language.txt", "en\n"), ("ui-options.txt", "startPage=0\n"),
                    ("onboarding.txt", "choice=keep\ntipsOff=1\n")): # (no start page, welcome card or setup over the window)
     open(os.path.join(prof, "LYNX", name), "w").write(text)
+if mode == "oldkey":
+    open(os.path.join(prof, "LYNX", "keys.json"), "w").write('{\n  "transport.metronome": ["+"]\n}\n') # (as the Shortcut manager saves it)
 project = os.path.join(out, "ten.lynx")
 json.dump({"format": "lynx-project", "version": 1, "bpm": 120.0, "beatsPerBar": 4, "currentPattern": 4,
            "patterns": [{"name": "Pattern %d" % (i + 1), "notes": []} for i in range(10)]}, open(project, "w"))
@@ -304,6 +309,36 @@ say("%s: the hint bar's note text at %d,%d (%dx%d), from Q" % (who, hintBox[0], 
 def is_note(picture):
     return differ(picture, template) < 0.08
 
+
+def metronome():
+    return str(((op("ui.find", {"target": "metronome"}).get("result") or {}).get("control") or {}).get("on", "?")).lower()
+
+
+if mode == "oldkey":
+    red = cannot = 0
+    for state in ("on", "off"):
+        if state == "off":
+            focus_playlist(); key("t", "ctrl"); time.sleep(0.8)
+        focus_playlist()
+        reset_hint(); key("q"); time.sleep(0.8); q = grab(*hintBox)
+        if is_note(q) != (state == "on"):
+            say("%s oldkey typing %s: Q %s a note: the typing keyboard is not %s" % (who, state, "played" if is_note(q) else "played no", state))
+            cannot += 1
+            continue
+        reset_hint()
+        h0 = grab(*hintBox); p0 = pattern(); m0 = metronome()
+        key("KP_Add"); time.sleep(0.8)
+        h1 = grab(*hintBox); p1 = pattern(); m1 = metronome()
+        save_png(os.path.join(out, "oldkey-%s.png" % state), h1)
+        note = is_note(h1) and not is_note(h0)
+        ok = m0 in ("true", "false") and m1 != m0 and m1 in ("true", "false") and p1 == p0 and not note
+        if m0 not in ("true", "false") or p0 == "?":
+            cannot += 1
+        elif not ok:
+            red += 1
+        say("%s oldkey typing %s: Numpad + with \"+\" saved on the metronome (0.1.35.1's Linux recording) -> metronome %s -> %s (want switched), pattern %s -> %s, %s -> %s"
+            % (who, state, m0, m1, p0 + 1 if isinstance(p0, int) else p0, p1 + 1 if isinstance(p1, int) else p1, "a note played" if note else "no note", "ok" if ok else "RED"))
+    finish(2 if cannot else 1 if red else 0)
 
 keys = ["KP_5", "KP_Add", "KP_Subtract"] + ["KP_%d" % d for d in range(1, 10)] + ["KP_0", "KP_Multiply", "KP_Divide"]
 label = {"KP_Add": "Numpad +", "KP_Subtract": "Numpad -", "KP_Multiply": "Numpad *", "KP_Divide": "Numpad /"}
