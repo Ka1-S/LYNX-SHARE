@@ -24,7 +24,7 @@ thread answers within a second until the question is there.
 "unanswered" (--cases unanswered): "Save as" of an opened project in JUCE's own dialog, a file that is there chosen, the drive dies, "Save" clicked twice at once: within eight
 seconds LYNX asks once whether to overwrite it, since nobody can tell whether it is there. Escape: the dialog is still there and no second question
 comes. Five more clicks, each with its question: LYNX has no more than three threads more than before. "Overwrite": the file is untouched while
-the drive is silent, LYNX goes on answering, and within ten seconds of the drive's return the whole project is there under that name."""
+the drive is silent, a notice says so within eight seconds, LYNX goes on answering, and within ten seconds of the drive's return the whole project is there under that name."""
 import json, os, subprocess, sys, threading, time
 from pathlib import Path
 
@@ -558,7 +558,10 @@ def unanswered(n):
             click(*save)
             asks(12)
             x.press("text:Overwrite")
-            time.sleep(12)
+            r["a notice before"] = x.shows("notice")
+            t = time.time()
+            r["a notice after, s"] = round(time.time() - t, 1) if until(lambda: x.shows("notice"), 12, 0.3) else None
+            time.sleep(max(0, 12 - (time.time() - t)))
             r["untouched while the drive is silent"] = (drive.real / "Songs/Kept.lynx").read_bytes() == b"the file that was there"
             picture(folder, "waits")
         r["asked in vain"] = x.frozen
@@ -574,6 +577,7 @@ def unanswered(n):
                 return False
         r["saved after the drive's return, s"] = round(time.time() - t, 1) if until(whole, 10, 0.2) else None
         r["its name in the title"] = bool(until(lambda: [w for w in windows().values() if "Kept" in w], 5, 0.2))
+        r["the notice is gone"] = bool(until(lambda: not x.shows("notice"), 5, 0.3))
         picture(folder, "saved")
     finally:
         drive.back()
@@ -581,7 +585,7 @@ def unanswered(n):
         drive.end()
     return {**r, "right": (r["asked after, s"] or 99) <= 8 and r["the dialog is there"] and not r["asked again by itself"] and r["questions"] == 5 and r["threads more"] <= 3
             and r["untouched while the drive is silent"] and r["longest without an answer, s"] <= 1 and r["saved after the drive's return, s"] is not None
-            and r["its name in the title"]}
+            and r["its name in the title"] and not r["a notice before"] and (r["a notice after, s"] or 99) <= 8 and r["the notice is gone"]}
 
 
 def dialog(n, listing=False):
