@@ -233,7 +233,9 @@ def docked(tag, exe, work):
     # windows' key forwarder, where Alt+F4 closes that window), not a plain part of the main window's own native window
     hit = u.WindowFromPoint(w.POINT(px, py))
     root = u.GetAncestor(hit, 2) if hit else None  # (GA_ROOT)
-    native = bool(hit) and hit != a.main and root == a.main
+    as_int = lambda h: int(getattr(h, "value", h) or 0)  # noqa: E731  (HWND values as plain ints, 192d)
+    hit, root, main = as_int(hit), as_int(root), as_int(a.main)
+    native = hit != 0 and hit != main and root == main
     t0 = time.time(); chord("alt", "f4"); time.sleep(3)
     a.picture("2-after-altf4")
     alive = a.proc.poll() is None
@@ -243,7 +245,7 @@ def docked(tag, exe, work):
     except Exception:
         pass
     row(f"{tag}-docked", native and alive and not crash_files(a.profile, t0),
-        f"effect {effect.get('name')!r}; editor at {r}; the click's window {'a native child of the main window' if native else 'NOT a native child (hit ' + str(hit) + ', root ' + str(root) + ', main ' + str(a.main) + ')'}; after Alt+F4: LYNX running {alive}, editor still open {still}")
+        f"effect {effect.get('name')!r}; editor at {r}; the click's window {'a native child of the main window' if native else 'NOT a native child (hit ' + str(hit) + ', root ' + str(root) + ', main ' + str(main) + ')'}; after Alt+F4: LYNX running {alive}, editor still open {still}")
     a.stop()
 
 
