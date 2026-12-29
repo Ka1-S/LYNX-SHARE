@@ -140,7 +140,7 @@ juce::String tr (const char* englishUtf8)
     // context, as trc() does (a layout caption reaches here through tr() too); a name from outside that merely looks like
     // one ("@home: mix") shows as written (core/ContextKey.h)
     if (englishUtf8[0] == '@' && text == juce::String::fromUTF8 (englishUtf8))
-        text = juce::String::fromUTF8 (contextkey::shownUntranslated (englishUtf8, ownContextKey).c_str());
+        text = lynx::utf8text::toJuce (contextkey::shownUntranslated (englishUtf8, ownContextKey));
     cache.texts.insert_or_assign (englishUtf8, std::pair<std::string, juce::String> { std::string (englishUtf8), text });
     return text;
 }
