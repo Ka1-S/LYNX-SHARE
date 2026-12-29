@@ -1134,76 +1134,81 @@ juce::String AudioEngine::exportTwiceSelfTest (bool everyUnit, const std::functi
         folder.deleteRecursively();
         return errors.isEmpty() ? juce::String ("OK (exported in real time again: the same file)") : "ERROR " + errors.joinIntoString ("; ");
     }
-    // Stop, an edit that deletes every note and Play, all while the device is between two blocks (it is held there): not a sample may sound. With the rack rendered
-    // ahead and without
+    // Stop, an edit that deletes a note and Play from the same place, all while the device is between two blocks (it is held there), up to three blocks before
+    // that note: with the rack rendered ahead it is in those blocks already, and it must not sound. Without the edit it has to. With render ahead and without
     for (const auto on : { false, true })
-    {
-        auto one = empty;
-        for (int k = 0; k < 3; ++k) // (the first one is selected and so stays in the live part: the others are what is rendered ahead)
+        for (const auto edited : { false, true })
         {
-            one.patterns[0].notes.push_back ({ 0, ppq / 8, k, 60 + 4 * k, 0.8f });
-            ChannelDef c;
-            c.instrument = InstrumentKind::synth;
-            c.mixerTrack = 1;
-            one.channels.push_back (c);
-        }
-        std::atomic<int> gate { 0 }; // (1: the device is asked to hold still, 2: it does, 3: it goes on)
-        std::atomic<float> peak { 0.0f };
-        const auto what = juce::String ("Stop, an edit and Play between two blocks: the edited song plays") + (on ? ", rendered ahead" : "");
-        ParityDevice::beforeBlock = [&gate] (int) {
-            auto asked = 1;
-            if (gate.compare_exchange_strong (asked, 2))
+            auto one = empty;
+            for (int k = 0; k < 3; ++k) // (the first one is selected and so stays in the live part: the others are what is rendered ahead)
+            {
+                one.patterns[0].notes.push_back ({ 2 * ppq, ppq / 2, k, 60 + 4 * k, 0.8f });
+                ChannelDef c;
+                c.instrument = InstrumentKind::synth;
+                c.mixerTrack = 1;
+                one.channels.push_back (c);
+            }
+            std::atomic<int> gate { 0 }; // (1: the device is asked to hold still at that place, 2: it does, 3: it goes on)
+            std::atomic<float> peak { 0.0f };
+            std::atomic<const AudioEngine*> playing { nullptr };
+            const auto what = juce::String ("Stop, ") + (edited ? "an edit and Play between two blocks: the deleted note does not sound" : "and Play between two blocks: the note sounds")
+                              + (on ? ", rendered ahead" : "");
+            const auto blockTicks = ParityDevice::block / ParityDevice::rate * one.bpm / 60.0 * (double) ppq;
+            ParityDevice::beforeBlock = [&gate, &playing, blockTicks] (int) {
+                const auto* e = playing.load();
+                if (e == nullptr || gate.load() != 1 || e->transport.positionTicks.load() < 2.0 * ppq - 3.0 * blockTicks)
+                    return;
+                gate = 2;
                 while (gate.load() != 3)
                     juce::Thread::sleep (1);
-        };
-        ParityDevice::afterBlock = [&peak] (const juce::AudioBuffer<float>& b) { peak = juce::jmax (peak.load(), b.getMagnitude (0, b.getNumSamples())); };
-        {
-            AudioEngine live (false);
-            live.player.setProcessor (&live.graph);
-            live.deviceManager.addAudioDeviceType (std::make_unique<ParityType>());
-            if (const auto e = live.deviceManager.initialise (0, 2, nullptr, true); e.isNotEmpty())
-                return "ERROR open the stand-in device: " + e;
-            live.deviceManager.addAudioCallback (&live);
-            live.setSong (one);
-            live.rackProcessor->setRenderAheadAlways (on);
-            const auto wait = [&live] (int times) {
-                for (int i = 0; i < times; ++i)
-                {
-                    live.timerCallback();
-                    juce::Thread::sleep (10);
-                }
             };
-            wait (12);
-            live.play();
-            wait (90); // (the note is over long before)
-            const auto before = peak.exchange (0.0f);
-            wait (10);
-            const auto quiet = peak.load();
-            const auto engaged = live.rackProcessor->renderAheadStats().engaged.load();
-            gate = 1;
-            for (int i = 0; i < 2000 && gate.load() != 2; ++i)
-                juce::Thread::sleep (1);
-            const auto held = gate.load() == 2;
-            live.stop();
-            live.seek (0.0);
-            live.editSong ([] (Song& s) { s.patterns[0].notes.clear(); }, false);
-            live.play();
-            peak = 0.0f;
-            gate = 3;
-            wait (20);
-            const auto after = peak.load();
-            const auto right = held && engaged == on && before > 1.0e-3f && quiet < 1.0e-6f && after < 1.0e-6f;
-            say ((right ? "ok   " : "FAIL ") + what + ": before " + db (before) + ", then silent (" + db (quiet) + "), after the edit " + db (after) + (held ? "" : "; the device was not held")
-                 + (engaged == on ? "" : "; render ahead was " + juce::String (engaged ? "on" : "off")));
-            if (! right)
-                errors.add (what);
-            live.stop();
-            live.deviceManager.removeAudioCallback (&live);
-            live.deviceManager.closeAudioDevice();
+            ParityDevice::afterBlock = [&peak] (const juce::AudioBuffer<float>& b) { peak = juce::jmax (peak.load(), b.getMagnitude (0, b.getNumSamples())); };
+            {
+                AudioEngine live (false);
+                live.player.setProcessor (&live.graph);
+                live.deviceManager.addAudioDeviceType (std::make_unique<ParityType>());
+                if (const auto e = live.deviceManager.initialise (0, 2, nullptr, true); e.isNotEmpty())
+                    return "ERROR open the stand-in device: " + e;
+                live.deviceManager.addAudioCallback (&live);
+                live.setSong (one);
+                live.rackProcessor->setRenderAheadAlways (on);
+                const auto wait = [&live] (int times) {
+                    for (int i = 0; i < times; ++i)
+                    {
+                        live.timerCallback();
+                        juce::Thread::sleep (10);
+                    }
+                };
+                wait (12);
+                playing = &live;
+                gate = 1;
+                live.play();
+                for (int i = 0; i < 600 && gate.load() != 2; ++i)
+                    wait (1);
+                const auto held = gate.load() == 2;
+                const auto quiet = peak.exchange (0.0f); // (nothing has played yet)
+                const auto engaged = live.rackProcessor->renderAheadStats().engaged.load();
+                const auto at = live.transport.positionTicks.load();
+                live.stop();
+                if (edited)
+                    live.editSong ([] (Song& s) { s.patterns[0].notes.clear(); }, false);
+                live.play();
+                gate = 3;
+                wait (30);
+                const auto after = peak.load();
+                playing = nullptr;
+                const auto right = held && engaged == on && at < 2.0 * ppq && quiet < 1.0e-6f && (edited ? after < 1.0e-6f : after > 1.0e-3f);
+                say ((right ? "ok   " : "FAIL ") + what + ": held " + juce::String ((2.0 * ppq - at) / blockTicks, 1) + " blocks before it, silent until then (" + db (quiet) + "), then " + db (after)
+                     + (held ? "" : "; the device was not held") + (engaged == on ? "" : "; render ahead was " + juce::String (engaged ? "on" : "off")));
+                if (! right)
+                    errors.add (what);
+                live.stop();
+                live.deviceManager.removeAudioCallback (&live);
+                live.deviceManager.closeAudioDevice();
+            }
+            ParityDevice::beforeBlock = nullptr;
+            ParityDevice::afterBlock = nullptr;
         }
-        ParityDevice::beforeBlock = nullptr;
-        ParityDevice::afterBlock = nullptr;
-    }
     // LYNX ends while the rack is held for a start (its Export window was open a moment before). What went wrong here, a flag written into the
     // rack that was gone, shows only under a memory checker: tests/round/exportheld192b.sh; LYNX_EXPORTTWICE_ONLY=held: nothing else
     {
