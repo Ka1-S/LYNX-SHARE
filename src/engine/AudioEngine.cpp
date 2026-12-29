@@ -9176,6 +9176,11 @@ void AudioEngine::watchAudioDevice()
         deviceRestless = true;
         const auto name = device != nullptr ? device->getName() : lynx::utf8text::toJuce (deviceWatch.lost().name);
         platform::testModeLog ("audio device restless, closed: " + name);
+        if (transport.recording.load()) // (192a's reading: as the loss's own branch does, which this one skips)
+        {
+            setRecording (false); // (the takes close with what reached them: kept)
+            stop();
+        }
         deviceManager.closeAudioDevice();
         deviceWatch.reopened ({}); // (nothing is reopened by itself)
         if (onAudioDeviceRestless)
