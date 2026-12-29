@@ -189,7 +189,7 @@ json.dump({"format": "lynx-project", "version": 1, "bpm": 120.0, "beatsPerBar": 
            "patterns": [{"name": "Pattern %d" % (i + 1), "notes": []} for i in range(10)]}, open(project, "w"))
 env = dict(os.environ, LYNX_PROFILE_DIR=prof, LYNX_TEST_MODE="1")
 log = open(os.path.join(out, "lynx.log"), "w")
-proc = subprocess.Popen([app, project], env=env, stdout=log, stderr=subprocess.STDOUT)
+proc = subprocess.Popen([app, "--demo"], env=env, stdout=log, stderr=subprocess.STDOUT) # (--demo: the control API; the project is opened through it)
 conn = None
 for _ in range(120):
     for root, _dirs, files in os.walk(prof):
