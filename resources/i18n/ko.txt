@@ -16390,3 +16390,7 @@ countries: kr
 "Details" = "세부 정보"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "여기서는 가장 최근 변경만 실행 취소할 수 있습니다. 더 새로운 변경을 먼저 실행 취소하거나 편집 > 실행 취소를 사용하세요"
 "Hide details" = "세부 정보 숨기기"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "{0}의 음: {1}개 추가, {2}개 삭제, 모두 {3}개"
+"Notes of {0}: {1} added, {2} in all" = "{0}의 음: {1}개 추가, 모두 {2}개"
+"Notes of {0}: {1} removed, {2} in all" = "{0}의 음: {1}개 삭제, 모두 {2}개"
+"Notes of {0} changed ({1} in all)" = "{0}의 음 변경 (모두 {1}개)"

@@ -16387,3 +16387,7 @@ countries: cn sg
 "Details" = "详情"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "这里只能撤销最新的更改：请先撤销较新的更改，或使用编辑 > 撤销"
 "Hide details" = "隐藏详情"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "{0} 的音符：添加 {1} 个，删除 {2} 个，共 {3} 个"
+"Notes of {0}: {1} added, {2} in all" = "{0} 的音符：添加 {1} 个，共 {2} 个"
+"Notes of {0}: {1} removed, {2} in all" = "{0} 的音符：删除 {1} 个，共 {2} 个"
+"Notes of {0} changed ({1} in all)" = "{0} 的音符已更改（共 {1} 个）"

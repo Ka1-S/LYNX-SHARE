@@ -16386,3 +16386,7 @@ countries: tw hk mo
 "Details" = "詳細資料"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "這裡只能復原最新的變更：請先復原較新的變更，或使用編輯 > 復原"
 "Hide details" = "隱藏詳細資料"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "{0} 的音符：新增 {1} 個，刪除 {2} 個，共 {3} 個"
+"Notes of {0}: {1} added, {2} in all" = "{0} 的音符：新增 {1} 個，共 {2} 個"
+"Notes of {0}: {1} removed, {2} in all" = "{0} 的音符：刪除 {1} 個，共 {2} 個"
+"Notes of {0} changed ({1} in all)" = "{0} 的音符已變更（共 {1} 個）"

@@ -16390,3 +16390,7 @@ countries: jp
 "Details" = "詳細"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "ここで元に戻せるのは最新の変更だけです。先に新しい変更を元に戻すか、編集 > 元に戻すを使ってください"
 "Hide details" = "詳細を隠す"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "{0} のノート: {1} 個追加、{2} 個削除、合計 {3} 個"
+"Notes of {0}: {1} added, {2} in all" = "{0} のノート: {1} 個追加、合計 {2} 個"
+"Notes of {0}: {1} removed, {2} in all" = "{0} のノート: {1} 個削除、合計 {2} 個"
+"Notes of {0} changed ({1} in all)" = "{0} のノートを変更 (合計 {1} 個)"

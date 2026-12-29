@@ -16390,3 +16390,7 @@ countries: nl be
 "Details" = "Details"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "Hier kan alleen de nieuwste wijziging ongedaan worden gemaakt: maak eerst de nieuwere ongedaan, of gebruik Bewerken > Ongedaan maken"
 "Hide details" = "Details verbergen"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "Noten van {0}: {1} toegevoegd, {2} verwijderd, {3} in totaal"
+"Notes of {0}: {1} added, {2} in all" = "Noten van {0}: {1} toegevoegd, {2} in totaal"
+"Notes of {0}: {1} removed, {2} in all" = "Noten van {0}: {1} verwijderd, {2} in totaal"
+"Notes of {0} changed ({1} in all)" = "Noten van {0} gewijzigd ({1} in totaal)"

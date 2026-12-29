@@ -16390,3 +16390,7 @@ countries: es mx ar co cl pe ve
 "Details" = "Detalles"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "Aquí solo se puede deshacer el cambio más reciente: deshaz primero los más nuevos, o usa Editar > Deshacer"
 "Hide details" = "Ocultar detalles"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "Notas de {0}: {1} añadidas, {2} quitadas, {3} en total"
+"Notes of {0}: {1} added, {2} in all" = "Notas de {0}: {1} añadidas, {2} en total"
+"Notes of {0}: {1} removed, {2} in all" = "Notas de {0}: {1} quitadas, {2} en total"
+"Notes of {0} changed ({1} in all)" = "Notas de {0} cambiadas ({1} en total)"

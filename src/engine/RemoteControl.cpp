@@ -22,9 +22,12 @@
 #include "engine/RemoteNotes.h"
 #include "engine/McpPresence.h"
 #include "platform/Paths.h"
+#include "ui/I18n.h" // (round 197d: the action row's words for replaced notes)
 #include <deque>
 
 #include <algorithm>
+#include <iterator>
+#include <tuple>
 #include <atomic>
 #include <cmath>
 #include <stdexcept>
@@ -129,7 +132,20 @@ juce::String mcpActionText (const Song& song, const juce::String& op, const juce
         return i >= 0 && i < (int) song.channels.size() ? text (song.channels[(std::size_t) i].name) : juce::String ("channel");
     };
     if (op == "tempo.set") return "Tempo set to " + juce::String ((double) result["bpm"], 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " BPM";
-    if (op == "pattern.replace_notes") return "Notes of " + patternName (result["index"]) + " changed (" + juce::String ((int) result["noteCount"]) + " notes)";
+    if (op == "pattern.replace_notes")
+    {
+        // round 197d: what changed, not only the new total ("68 notes" read as 68 changed when 4 were added)
+        const auto name = patternName (result["index"]);
+        const auto added = juce::String ((int) result["added"]), removed = juce::String ((int) result["removed"]);
+        const auto all = juce::String ((int) result["noteCount"]);
+        if ((int) result["added"] > 0 && (int) result["removed"] > 0)
+            return tr ("Notes of {0}: {1} added, {2} removed, {3} in all", { name, added, removed, all });
+        if ((int) result["added"] > 0)
+            return tr ("Notes of {0}: {1} added, {2} in all", { name, added, all });
+        if ((int) result["removed"] > 0)
+            return tr ("Notes of {0}: {1} removed, {2} in all", { name, removed, all });
+        return tr ("Notes of {0} changed ({1} in all)", { name, all });
+    }
     if (op == "pattern.create") return "Pattern added: " + result["name"].toString();
     if (op == "pattern.set") return "Pattern changed: " + result["name"].toString();
     if (op == "channel.set") return "Channel changed: " + channelName (result["index"]);
@@ -479,12 +495,33 @@ struct RemoteControl::Impl final : juce::Thread
                 for (const auto& value : *input)
                     notes.push_back (remote_notes::fromValue (value, s.channels.size()));
                 const auto count = (int) notes.size();
+                // round 197d: how many notes the replacement adds and removes (same start, length, channel and key =
+                // the same note; a note only played louder or panned counts as neither), for the action row's words
+                int added = 0, removed = 0;
+                {
+                    using Id = std::tuple<std::int64_t, std::int64_t, int, int>;
+                    const auto ids = [] (const std::vector<Note>& list) {
+                        std::vector<Id> out;
+                        out.reserve (list.size());
+                        for (const auto& n : list)
+                            out.emplace_back (n.start, n.length, n.channel, n.key);
+                        std::sort (out.begin(), out.end());
+                        return out;
+                    };
+                    const auto before = ids (s.patterns[(std::size_t) index].notes), after = ids (notes);
+                    std::vector<Id> diff;
+                    std::set_difference (after.begin(), after.end(), before.begin(), before.end(), std::back_inserter (diff));
+                    added = (int) diff.size();
+                    diff.clear();
+                    std::set_difference (before.begin(), before.end(), after.begin(), after.end(), std::back_inserter (diff));
+                    removed = (int) diff.size();
+                }
                 engine.editSongRemoteTransaction ([index, notes = std::move (notes)] (Song& song) {
                     auto& pattern = song.patterns[(std::size_t) index];
                     pattern.notes = notes;
                     pattern.sortNotes();
                 }, cancelled);
-                return object ({ { "index", index }, { "noteCount", count } });
+                return object ({ { "index", index }, { "noteCount", count }, { "added", added }, { "removed", removed } });
             }
             if (op == "history.undo" || op == "history.redo")
             {

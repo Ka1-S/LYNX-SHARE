@@ -16393,3 +16393,7 @@ countries: de at ch li lu
 "Details" = "Details"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "Hier lässt sich nur die neueste Änderung rückgängig machen: zuerst die neueren rückgängig machen oder Bearbeiten > Rückgängig verwenden"
 "Hide details" = "Details ausblenden"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "Noten von {0}: {1} hinzugefügt, {2} entfernt, {3} insgesamt"
+"Notes of {0}: {1} added, {2} in all" = "Noten von {0}: {1} hinzugefügt, {2} insgesamt"
+"Notes of {0}: {1} removed, {2} in all" = "Noten von {0}: {1} entfernt, {2} insgesamt"
+"Notes of {0} changed ({1} in all)" = "Noten von {0} geändert ({1} insgesamt)"

@@ -1631,6 +1631,11 @@ public:
                     }
                     perPage[(std::size_t) p] = kept;
                 }
+            // round 197d: a control whose own caption IS the query comes first ("1 of n"), before the ones that only
+            // contain its words (the find bar outlined "Copy setup for AI apps" for "Set up the AI assistant": that
+            // button's search words hold "setup" and "AI assistant", and it sits higher on the page)
+            const auto wanted = bareCaption (query);
+            std::stable_partition (matches.begin(), matches.end(), [&] (const Match& m) { return bareCaption (m.text) == wanted; });
         }
         if (onCounts)
             onCounts (perPage);
@@ -1638,15 +1643,16 @@ public:
             removeRing();
         else if (jump && tabsOf)
         {
-            // the first match on the page shown, else the first one
+            // the first match on the page shown, else the first one (an exact caption first: see above)
             const auto shown = tabsOf().getCurrentTabIndex();
             current = 0;
-            for (int i = 0; i < (int) matches.size(); ++i)
-                if (matches[(std::size_t) i].page == shown)
-                {
-                    current = i;
-                    break;
-                }
+            if (bareCaption (matches.front().text) != bareCaption (box.getText()))
+                for (int i = 0; i < (int) matches.size(); ++i)
+                    if (matches[(std::size_t) i].page == shown)
+                    {
+                        current = i;
+                        break;
+                    }
             show();
         }
         updateButtons();
@@ -1692,6 +1698,9 @@ public:
     }
 
 private:
+    // a caption as the find bar compares it with the query: no case, no trailing "..." (round 197d)
+    static juce::String bareCaption (const juce::String& t) { return t.trim().trimCharactersAtEnd (". ").toLowerCase(); }
+
     static juce::String textOf (juce::Component& c)
     {
         juce::String t;

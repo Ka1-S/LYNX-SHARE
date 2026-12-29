@@ -16386,3 +16386,7 @@ countries: fr be ch ca lu
 "Details" = "Détails"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "Seule la modification la plus récente peut être annulée ici : annulez d'abord les plus récentes, ou utilisez Éditer > Annuler"
 "Hide details" = "Masquer les détails"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "Notes de {0} : {1} ajoutées, {2} supprimées, {3} au total"
+"Notes of {0}: {1} added, {2} in all" = "Notes de {0} : {1} ajoutées, {2} au total"
+"Notes of {0}: {1} removed, {2} in all" = "Notes de {0} : {1} supprimées, {2} au total"
+"Notes of {0} changed ({1} in all)" = "Notes de {0} modifiées ({1} au total)"

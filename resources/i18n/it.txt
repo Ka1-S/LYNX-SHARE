@@ -16390,3 +16390,7 @@ countries: it ch sm
 "Details" = "Dettagli"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "Qui si può annullare solo la modifica più recente: annulla prima quelle successive, o usa Modifica > Annulla"
 "Hide details" = "Nascondi dettagli"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "Note di {0}: {1} aggiunte, {2} rimosse, {3} in tutto"
+"Notes of {0}: {1} added, {2} in all" = "Note di {0}: {1} aggiunte, {2} in tutto"
+"Notes of {0}: {1} removed, {2} in all" = "Note di {0}: {1} rimosse, {2} in tutto"
+"Notes of {0} changed ({1} in all)" = "Note di {0} modificate ({1} in tutto)"

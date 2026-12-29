@@ -16386,3 +16386,7 @@ countries: pl
 "Details" = "Szczegóły"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "Tutaj można cofnąć tylko najnowszą zmianę: najpierw cofnij nowsze lub użyj Edycja > Cofnij"
 "Hide details" = "Ukryj szczegóły"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "Nuty: {0}: dodano {1}, usunięto {2}, razem {3}"
+"Notes of {0}: {1} added, {2} in all" = "Nuty: {0}: dodano {1}, razem {2}"
+"Notes of {0}: {1} removed, {2} in all" = "Nuty: {0}: usunięto {1}, razem {2}"
+"Notes of {0} changed ({1} in all)" = "Nuty: {0}: zmienione (razem {1})"

@@ -16,6 +16,7 @@
 #             with its signature sent back, one tool_result per tool_use
 #  undo       Undo clicked on the tempo row, then on the notes row; Ctrl+S: the project is as before the assistant
 #  deny       "[remove]": the assistant asks before removing notes; Deny clicked; nothing removed, the model is told so
+#  remove     the same with Allow: one note goes; the row says "1 removed, N in all" (notes-words: "4 added, N in all")
 #  refusal    "[refuse]": the panel says the model declined, and starts a new conversation
 #  fallback   "[fallback]": a refusal partway, another model continues; the fallback block goes back in the next request
 #  stop       "[slow]": Stop clicked; the panel says Stopped, the request's connection is closed
@@ -93,9 +94,22 @@ setup_key() { # <who> <key>: View > AI assistant by its key (Alt+F1), the panel'
     click setup-key 10 || return 1
     xdotool key ctrl+a; typein "$2"; click setup-save; sleep 1; shot "$1-setup-saved"
 }
-settings_shot() { # <who>: Settings > General with the AI assistant section in view (a picture for the review)
-    focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Set up the AI assistant"; sleep 2.5; shot "$1-settings-ai"
-    xdotool key Escape; sleep 0.5; xdotool key Escape; sleep 1
+settings_shot() { # <who>: Settings > General with the AI assistant section in view (a picture for the review), and the
+    # find bar's hit 1 for the button's exact caption (typed without its "...", so the other button matches too: 2 hits) (clicked: the Setup window opens). Round 197d:
+    # it outlined "Copy setup for AI apps", whose search words hold "setup" and "AI assistant" and which sits higher up
+    local who="$1" sw geo gx gy gw gh xy n0 n1
+    focus; xdotool key ctrl+comma; sleep 3; xdotool type --delay 80 "Set up the AI assistant"; sleep 2.5; shot "$who-settings-ai"
+    sw="$(settings_win "$who")"; geo=""; [[ -n "$sw" ]] && geo="$(winrect "$sw")"
+    read -r gx gy gw gh <<< "${geo:-0 0 0 0}"; geo="$gx $gy $gw $(( gh > 90 ? gh - 90 : 0 ))"; (( gw > 0 && gw < 2000 )) || geo=""
+    echo "$who settings-find: Settings window ${sw:-none}, searched rectangle $geo" >> "$OUT/clicks.txt"
+    n0="$(grep -c 'aiui setup-key ' "$LOG" 2> /dev/null)"
+    if xy="$(python3 -I "$root/tests/mcp/ring.py" "$OUT/$who-settings-ai.png" $geo)"; then
+        read -r ex ey <<< "$xy"; echo "$who settings-find: click $((ex + 60)) $ey" >> "$OUT/clicks.txt"; click_at $((ex + 60)) "$ey"; sleep 2.5
+    fi
+    n1="$(grep -c 'aiui setup-key ' "$LOG" 2> /dev/null)"
+    note "$who" settings-find "$( (( n1 > n0 )) && echo PASS || echo FAIL) hit 1 for \"Set up the AI assistant...\" clicked: Setup window $( (( n1 > n0 )) && echo opened || echo 'not opened') [rectangle $geo]"
+    shot "$who-settings-find-clicked"
+    xdotool key Escape; sleep 0.5; xdotool key Escape; sleep 0.5; xdotool key Escape; sleep 1
 }
 
 one() { # <who> <app>
@@ -142,6 +156,8 @@ one() { # <who> <app>
     local tempoRow notesRow
     tempoRow="$("${rows[@]}" lastid "$LOG" action 'Tempo')"; notesRow="$("${rows[@]}" lastid "$LOG" action 'Notes')"
     note "$who" actions "$([[ -n "$tempoRow" && -n "$notesRow" ]] && echo PASS || echo FAIL) action rows: tempo ${tempoRow:-none}, notes ${notesRow:-none}"
+    # (the notes row says what changed: 4 added, not only the new total; the coordinator read "68 notes" as 68 changed)
+    row "$who" notes-words "${rows[@]}" check "$LOG" "entry \d+ action .*Notes of .*: 4 added, $(( notes0 + 4 )) in all" 5
     [[ -n "$tempoRow" ]] && click "undo $tempoRow"; sleep 1
     [[ -n "$notesRow" ]] && click "undo $notesRow"; sleep 1; shot "$who-undone"
     save
@@ -160,6 +176,17 @@ one() { # <who> <app>
     local nd; read -r nd _ <<< "$("${rows[@]}" notes "$T/song.lynx" 0)"
     note "$who" deny "$([[ -n "$ask" && "$nd" == "$notes0" ]] && echo PASS || echo FAIL) asked: ${ask:-no}; notes $nd (want $notes0)"
     row "$who" deny-told "${rows[@]}" requests "$OUT/requests.jsonl" "$t0" declined
+    # a real delete: the same request, Allow clicked; one note goes and the row says so
+    send "$who" remove "[remove] remove the first note"
+    local before="${cid:-}" rid=""; ask=""
+    for _ in $(seq 80); do # (the new card: a confirm entry after the denied one)
+        rid="$("${rows[@]}" lastid "$LOG" confirm 'pending')"; [[ -n "$rid" && "$rid" != "$before" ]] && break; rid=""; sleep 0.5
+    done
+    if [[ -n "$rid" ]]; then ask="card $rid"; sleep 1; click "allow $rid"; fi
+    "${rows[@]}" wait "$LOG" "entry \d+ assistant .*Removed:" 40 > /dev/null; wait_idle; save; shot "$who-removed"
+    local nr; read -r nr _ <<< "$("${rows[@]}" notes "$T/song.lynx" 0)"
+    note "$who" remove "$([[ -n "$ask" && "$nr" == "$(( notes0 - 1 ))" ]] && echo PASS || echo FAIL) asked: ${ask:-no}; notes $nr (want $(( notes0 - 1 )))"
+    row "$who" remove-words "${rows[@]}" check "$LOG" "entry \d+ action .*Notes of .*: 1 removed, $(( notes0 - 1 )) in all" 5
     send "$who" refusal "[refuse] something"
     row "$who" refusal "${rows[@]}" check "$LOG" "entry \d+ error .*declined this request" 40
     "${rows[@]}" wait "$LOG" "entry \d+ divider" 10 > /dev/null; wait_idle

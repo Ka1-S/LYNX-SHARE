@@ -16387,3 +16387,7 @@ countries: ru by kz
 "Details" = "Подробности"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "Здесь можно отменить только самое новое изменение: сначала отмените более новые или используйте Правка > Отменить"
 "Hide details" = "Скрыть подробности"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "Ноты {0}: добавлено {1}, удалено {2}, всего {3}"
+"Notes of {0}: {1} added, {2} in all" = "Ноты {0}: добавлено {1}, всего {2}"
+"Notes of {0}: {1} removed, {2} in all" = "Ноты {0}: удалено {1}, всего {2}"
+"Notes of {0} changed ({1} in all)" = "Ноты {0} изменены (всего {1})"

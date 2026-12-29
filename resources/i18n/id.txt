@@ -16394,3 +16394,7 @@ countries: id
 "Details" = "Detail"
 "Only the newest change can be undone here: undo the newer ones first, or use Edit > Undo" = "Hanya perubahan terbaru yang bisa diurungkan di sini: urungkan yang lebih baru dulu, atau gunakan Edit > Urungkan"
 "Hide details" = "Sembunyikan detail"
+"Notes of {0}: {1} added, {2} removed, {3} in all" = "Not {0}: {1} ditambahkan, {2} dihapus, total {3}"
+"Notes of {0}: {1} added, {2} in all" = "Not {0}: {1} ditambahkan, total {2}"
+"Notes of {0}: {1} removed, {2} in all" = "Not {0}: {1} dihapus, total {2}"
+"Notes of {0} changed ({1} in all)" = "Not {0} diubah (total {1})"

@@ -4,7 +4,8 @@
 # documented shape (message_start, content_block_start/delta/stop, message_delta, message_stop, ping, error) and scripts the
 # model's side by the person's words:
 #   default        get_project_info -> add_notes (4 notes, pattern 0) -> set_tempo 128 -> a closing text
-#   "[remove]"     remove_notes (a destructive tool: LYNX must ask the person first) -> a closing text
+#   "[remove]"     remove_notes (a destructive tool: LYNX must ask the person first) -> a closing text ("left the notes"
+#                  when the tool_result was an error, i.e. declined; "Removed:" when it ran)
 #   "[refuse]"     stop_reason "refusal" with stop_details
 #   "[slow]"       pings for 60 s (the person presses Stop)
 #   "[fallback]"   a refusal partway through, a fallback block, then the fallback model's text (server-side fallback)
@@ -160,7 +161,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.tool_block(0, "remove_notes", {"pattern": 0, "indices": [0]})
                     self.end_message("tool_use", 30)
                 else:
-                    self.text_block(0, "All right, I left the notes as they are.")
+                    declined = any(b.get("type") == "tool_result" and b.get("is_error") for b in (messages[-1].get("content") or []) if isinstance(b, dict))
+                    self.text_block(0, "All right, I left the notes as they are." if declined else "Removed: the first note is gone.")
                     self.end_message("end_turn", 12)
                 return
             # default: read, add 4 notes, set the tempo, then a closing text
