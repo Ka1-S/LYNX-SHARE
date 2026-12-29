@@ -115,7 +115,7 @@ void putWindowsBack (const std::vector<juce::Component::SafePointer<juce::Compon
 // Round 192b: tells every export (and other work behind a progress box) to stop, as its Cancel does, and runs `then` on this
 // thread once they have ended (at once when none runs). For a quit, its questions already answered. One that has not ended after a
 // minute: LYNX ends without it (ProgressEnd::end).
-void stopProgressWindowsThen (std::function<void()> then, int waitedMs = 0);
+void stopProgressWindowsThen (std::function<void()> then, double waitedMs = 0.0, double lookedMs = 0.0); // (the last two: its own next look)
 
 // Round 192b: what a progress box does when its thread does not stop, a plugin that never comes back from its block mostly. The
 // thread is never killed and never left running beside the user's work: after 30 s the box names the plugin and offers "Keep

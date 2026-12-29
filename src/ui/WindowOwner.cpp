@@ -1226,10 +1226,15 @@ bool sayInProgressBox (const juce::String& whyNotSaved, std::function<void()> la
     return true;
 }
 
-void stopProgressWindowsThen (std::function<void()> then, int waitedMs)
+void stopProgressWindowsThen (std::function<void()> then, double waitedMs, double lookedMs)
 {
+    // (round 192a: by the clock. It was counted, 50 ms for each look, but these come later than that: on a Mac every 78 ms, and the minute
+    // took 94 s, 6 of 6 times. A PC that slept in between is not a minute older for it: 1 s for one look at most)
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    if (lookedMs > 0.0)
+        waitedMs += juce::jlimit (0.0, 1000.0, now - lookedMs);
     static bool minuteUp = false; // (round 192a: two may wait at once, the quit itself and the save it waits for: one of them ends LYNX or says why not)
-    if (waitedMs == 0)
+    if (lookedMs <= 0.0)
         minuteUp = false;
     quitting = juce::lynxStopProgressWindows() > 0;
     if (! quitting)
@@ -1241,7 +1246,7 @@ void stopProgressWindowsThen (std::function<void()> then, int waitedMs)
         quitting = false; // (round 192a: it came back, so LYNX stays: the project is nowhere on the disk. The box offers "Save a copy and quit")
     }
     else
-        juce::Timer::callAfterDelay (50, [then = std::move (then), waitedMs] { stopProgressWindowsThen (then, waitedMs + 50); });
+        juce::Timer::callAfterDelay (50, [then = std::move (then), waitedMs, now] { stopProgressWindowsThen (then, waitedMs, now); });
 }
 
 void closeModalWindows()
