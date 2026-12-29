@@ -9769,9 +9769,24 @@ public:
         stored = chosen = newStored <= 0 ? 0 : editorscale::storedFor (newStored);
         fitToPage();
     }
-    // the size in force is the user's own (an edge was drawn), not one that a small workspace asked for
-    void keepScale() { chosen = stored; }
+    // the size in force is the user's own (an edge was drawn), not one that a small workspace asked for: at the percent nearest to
+    // it. While it is drawn, `stored` follows from two percent on, so an edge drawn slowly was kept up to one and a half beside
+    // where it was let go
+    void keepScale()
+    {
+        if (const auto percent = shownPercent(); percent != editorscale::percentOf (stored))
+            stored = editorscale::storedFor (percent);
+        chosen = stored;
+    }
+    // the scale the page is drawn at: by the smaller side, a window may have a strip beside its page
+    int shownPercent() const
+    {
+        const auto size = pageSize();
+        return editorscale::percentForWidth (juce::jmin (getWidth(), juce::roundToInt ((double) size.x * getHeight() / size.y)), size.x);
+    }
     std::function<void()> onPageChanged; // another tab or page size: the window looks whether it still fits (round 192c)
+    juce::Rectangle<int> windowBefore;   // (the window's bounds before that change)
+    bool fittedBefore = false;           // (they were what the screen had room for, not the size asked for)
 
     // round 190xw (FL's Captionize): while the window shows its caption alone, the page keeps its scale (the window's
     // tiny content area is no new size)
@@ -9789,8 +9804,9 @@ public:
             const juce::ScopedValueSetter<bool> busy (fitting, true);
             inner->setTransform (juce::AffineTransform::scale ((float) factor));
         }
-        // (a pixel of rounding is not a new size: the window fitted to the page lands here too)
-        if (const auto percent = editorscale::percentForWidth (getWidth(), size.x); std::abs (percent - editorscale::percentOf (stored)) > 1)
+        // (a pixel of rounding is not a new size: the window fitted to the page lands here too. By the size the page is drawn at: a
+        // window drawn wider alone gave the next tab a larger scale than this one shows)
+        if (const auto percent = shownPercent(); std::abs (percent - editorscale::percentOf (stored)) > 1)
             stored = editorscale::storedFor (percent);
     }
 
@@ -9798,7 +9814,15 @@ public:
     {
         if (child != inner.get() || fitting)
             return;
+        const auto* window = getTopLevelComponent();
+        // (a window of its own that was drawn by hand: its scale stays on the next tab too. Linux never tells that a drag has ended,
+        // so keepScale is not called there; a size it was only fitted to is not the user's)
+        fittedBefore = window != nullptr && wantedSize (*window) != juce::Point<int> (window->getWidth(), window->getHeight());
+        if (window != nullptr && window->isOnDesktop() && ! nativechild::isAttached (*window) && ! fittedBefore)
+            chosen = stored;
         stored = chosen;
+        if (window != nullptr)
+            windowBefore = window->getBounds();
         fitToPage();
         if (onPageChanged != nullptr)
             onPageChanged();
@@ -9853,7 +9877,13 @@ public:
             juce::ComponentBoundsConstrainer::checkBounds (bounds, previous, limits, top, left, bottom, right);
             return;
         }
-        const auto border = window.getContentComponentBorder();
+        auto border = window.getContentComponentBorder();
+        // (round 192c: a window of its own has the system's frame in `bounds` too; without it the page came out too low for
+        // the window's width, by the title bar's height)
+        if (window.isOnDesktop() && keepsProportionNow())
+            if (auto* peer = window.getPeer())
+                if (const auto frame = peer->getFrameSizeIfPresent())
+                    border = { border.getTop() + frame->getTop(), border.getLeft() + frame->getLeft(), border.getBottom() + frame->getBottom(), border.getRight() + frame->getRight() };
         const auto w = (double) (bounds.getWidth() - border.getLeftAndRight()), h = (double) (bounds.getHeight() - border.getTopAndBottom());
         const auto sideways = left || right, upDown = top || bottom;
         auto factor = sideways && ! upDown ? w / page.x : upDown && ! sideways ? h / page.y : juce::jmax (w / page.x, h / page.y);
@@ -10026,7 +10056,7 @@ public:
 class SettingsWindow;
 std::vector<std::unique_ptr<SettingsWindow>>& windows();
 
-class SettingsWindow final : public juce::DocumentWindow, private juce::ChangeListener
+class SettingsWindow final : public juce::DocumentWindow, public KeepsProportion, private juce::ChangeListener
 {
 public:
     // `shot` (round 190in): off the desktop, in the docked look (LYNX's title bar), for the snapshot routes
@@ -10070,13 +10100,41 @@ public:
         setContentOwned (scaled, true);
         aspect.pageSize = [this] { return scaled->pageSize(); };
         aspect.onResizeEnd = [this] {
+            if (wantedSize (*this) != juce::Point<int> (getWidth(), getHeight())) // (a press on the edge of a fitted window, nothing drawn)
+                return;
             scaled->keepScale();
+            if (! windowplaces::rememberDrawnSizes && ! nativechild::isAttached (*this)) // (off: a size drawn by hand is neither a Scaling nor one to keep)
+                return;
             remember (scaled->storedScale());
+            windowplaces::sizeChosen (*this);
         };
-        scaled->onPageChanged = [this] {
+        const auto fitsThePage = [this] {
+            const juce::Point<int> asked (getWidth(), getHeight());
             if (! captionized)
-                (void) fitDockedWindow (*this);
+                noteFitted (*this, asked, asked); // (the new page's own size)
+            if (captionized || fitDockedWindow (*this) || ! keepsProportionNow())
+                return;
+            // (round 192c: a window of its own too, the system's title bar counted: when the new page is larger than the screen, or
+            // when the window was inside the screen and has grown past its edge or under the taskbar. One that the user had put
+            // partly outside stays where it is)
+            auto outer = getBounds(), was = scaled->windowBefore;
+            if (auto* peer = getPeer())
+                if (const auto size = peer->getFrameSizeIfPresent())
+                    outer = size->addedTo (outer), was = size->addedTo (was);
+            if (const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (outer); display != nullptr)
+                if (const auto area = display->userArea; outer.getWidth() > area.getWidth() || outer.getHeight() > area.getHeight() || (area.contains (was) && ! area.contains (outer)))
+                    fitWindowOnScreen (*this);
         };
+        scaled->onPageChanged = [this, fitsThePage] {
+            // (back on a page as the user left it, also partly under the taskbar or past the edge: it stays there, as in 0.1.35.1)
+            if (sizeOfThisPageAgain())
+                noteFitted (*this, { getWidth(), getHeight() }, { getWidth(), getHeight() }); // (its own size, asked for)
+            else
+                fitsThePage();
+            given = getBounds();
+            givenPage = scaled->pageSize();
+        };
+        givenPage = scaled->pageSize();
         setConstrainer (&aspect);
         setResizable (true, false);
         getProperties().set ("lynxPageGivesSize", true); // (round 192c: its kept place gives the position alone, WindowPlaces.h)
@@ -10213,6 +10271,13 @@ public:
         juce::DocumentWindow::broughtToFront();
     }
 
+    Page proportionPage() const override
+    {
+        const auto size = scaled != nullptr && ! captionized ? scaled->pageSize() : juce::Point<int>();
+        const auto& channels = engineRef.getSong().channels;
+        return { size.x, size.y, 0, true, 0.0, 0.0, channel >= 0 && channel < (int) channels.size() ? juce::String (lynx::genpresets::kindId (channels[(std::size_t) channel].instrument)) : juce::String() };
+    }
+
     int getChannel() const { return channel; }
     bool isModulation() const { return modulation; }
     juce::Component* page() const { return scaled != nullptr ? &scaled->page() : nullptr; }
@@ -10266,6 +10331,9 @@ public:
     {
         scaled->setStoredScale (stored);
         setContentComponentSize (scaled->getWidth(), scaled->getHeight());
+        const juce::Point<int> now (getWidth(), getHeight());
+        noteFitted (*this, now, now); // (what it was fitted to before is no longer asked for)
+        windowplaces::sizeChosen (*this);
         remember (stored);
     }
 
@@ -10317,6 +10385,45 @@ public:
     }
 
 private:
+    // A window of its own, another tab and back: the size it had on that page, to the pixel, unless somebody sized it in between
+    // (then the scale goes along, as to a tab not seen yet); and the place it had, when a larger tab had to move it into the screen.
+    // True: it is as the user left it on that page, the place too
+    bool sizeOfThisPageAgain()
+    {
+        const auto before = scaled->windowBefore;
+        if (captionized || ! isOnDesktop() || nativechild::isAttached (*this))
+        {
+            pagesSeen.clear();
+            home = before.getPosition();
+            return false;
+        }
+        const juce::Point<int> was (before.getWidth(), before.getHeight());
+        if (std::abs (was.x - given.getWidth()) > 2 || std::abs (was.y - given.getHeight()) > 2) // (a window manager may round by a pixel or two)
+            pagesSeen.clear();
+        if (std::abs (before.getX() - given.getX()) > 2 || std::abs (before.getY() - given.getY()) > 2)
+            home = before.getPosition(); // (moved since: that is its place now)
+        const auto kind = proportionPage().kind;
+        const auto seen = [this, &kind] (juce::Point<int> page) {
+            return std::find_if (pagesSeen.begin(), pagesSeen.end(), [&] (const PageSeen& p) { return p.page == page && p.kind == kind; });
+        };
+        if (const auto it = seen (givenPage); it != pagesSeen.end())
+            it->at = before.getPosition();
+        else if (! scaled->fittedBefore)
+            pagesSeen.push_back ({ givenPage, was, before.getPosition(), kind });
+        auto to = getBounds();
+        if (std::abs (to.getX() - home.x) > 2 || std::abs (to.getY() - home.y) > 2)
+            to.setPosition (home);
+        const auto it = seen (scaled->pageSize());
+        const auto sizeBack = it != pagesSeen.end() && it->size != juce::Point<int> (getWidth(), getHeight());
+        if (sizeBack)
+            to.setSize (it->size.x, it->size.y);
+        if (to != getBounds())
+            setBounds (to);
+        if (sizeBack && windowplaces::rememberDrawnSizes)
+            windowplaces::sizeChosen (*this);
+        return it != pagesSeen.end() && std::abs (it->at.x - home.x) <= 2 && std::abs (it->at.y - home.y) <= 2;
+    }
+
     void remember (int stored)
     {
         const auto& song = engineRef.getSong();
@@ -10343,6 +10450,14 @@ private:
     juce::String captionMemory;    // ("caption|<place key>" in the same list; empty: not remembered)
     bool captionized = false;
     juce::Point<int> fullSize;     // (the whole window's size, for the way back)
+    struct PageSeen
+    {
+        juce::Point<int> page, size, at; // (`at`: where the window was when that page was left)
+        juce::String kind;
+    };
+    std::vector<PageSeen> pagesSeen;     // (the size and place the window had on each page, sizeOfThisPageAgain)
+    juce::Rectangle<int> given { -100000, -100000, 0, 0 }; // (its bounds since the page last changed)
+    juce::Point<int> givenPage, home;    // (that page; where the window was before a larger tab moved it)
     static constexpr int captionWidth = 22;
     static constexpr int titlePresetsWidth = 190; // the frame's preset bar, moved into the title bar (owned by the frame)
 };

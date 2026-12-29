@@ -151,7 +151,7 @@ Başka sesleri de kaydeden bir insert için harici bir giriş seçtiğinizde LYN
 - Sınır, proje başına 500 insert ve insert başına en fazla 25 efekt yuvasıdır (FL Studio'da varsayılan 10'dur). `.flp` ve `.flm` dosyaları FL'nin 10 yuvasını taşır; bu yüzden bir `.flp` dışa aktarımı 10. yuvadan sonraki efektleri atlanmış olarak listeler.
 - `Seçenekler › Genel ayarlar` içindeki `Yeni mixer kanallarındaki efekt slotu sayısı`, eklediğiniz insert'lerin kaç yuvayla başlayacağını (1 ile 25 arası, varsayılan 10) belirler.
 - Edison'ın kaydı, proje dosyasının içinde değil, projenin klasöründe bir WAV dosyası olarak saklanır.
-- Klip gridinin altındaki Session mixer yalnızca Clip-launch düzenine aittir. Bu Mixer'daki insert'lerin aynısını gösterir. Bkz. [Düzenler](/wiki/layouts/).
+- Klip gridinin altındaki Session mixer yalnızca Klip başlatma iş akışına aittir. Bu Mixer'daki insert'lerin aynısını gösterir. Bkz. [Düzenler](/wiki/layouts/).
 
 ## İlgili sayfalar
 

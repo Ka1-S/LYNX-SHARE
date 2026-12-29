@@ -114,7 +114,7 @@ MPE ilk aşamadadır. Bir MPE kontrolcüsü her notayı kendi pitch bend'i, timb
 4. Eşlemeler Browser'ın yerine listelenir: Channel, Note/Control veya Key, Path, Name, Min ve Max. Min veya Max'ı sürükleyin ya da bir değer yazmak için çift tıklayın. Bir satıra sağ tıklayınca `Aralığı ters çevir` ve `Delete` çıkar.
 5. Moddan çıkmak için aynı tuşa tekrar basın.
 
-Pattern düzeninde MIDI Map Mode `Seçenekler` menüsündedir. Key Map Mode da `Seçenekler › LYNX ekstraları...` içinde açtıktan sonra oradadır, çünkü eşlediğiniz bir tuş artık FL Studio'daki işini yapmaz.
+Pattern iş akışında MIDI Map Mode `Seçenekler` menüsündedir. Key Map Mode da `Seçenekler › LYNX ekstraları...` içinde açtıktan sonra oradadır, çünkü eşlediğiniz bir tuş artık FL Studio'daki işini yapmaz.
 
 ## Bilgisayar klavyesi
 
@@ -153,7 +153,7 @@ MIDI sayfasındaki `Çıkış aygıtları`, aktarımı donanıma ve diğer yazı
 - Pedalla tutulan bir nota, pedal kalkana kadar kaydedilir.
 - Bir otomasyon klibi, bir kontrolü kontrolcüden oynatırken onu geri almaz. Kontrol, çalma bir sonraki başladığında otomasyonunu yeniden izler.
 - `Uzaktan kontrol ayarları` içinde yapılan nota bağlantıları bir .flp export'una yazılmaz.
-- `Ctrl+M` ve `Ctrl+K` eşleme modlarını yalnızca Klip başlatma iş akışında başlatır. Pattern düzeninde `Ctrl+M` metronom olarak kalır. Map Mode'da henüz makro eşleme veya nota aralığı yoktur.
+- `Ctrl+M` ve `Ctrl+K` eşleme modlarını yalnızca Klip başlatma iş akışında başlatır. Pattern iş akışında `Ctrl+M` metronom olarak kalır. Map Mode'da henüz makro eşleme veya nota aralığı yoktur.
 
 ## İlgili sayfalar
 

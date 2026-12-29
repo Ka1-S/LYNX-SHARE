@@ -170,6 +170,8 @@ const std::map<std::pair<K, std::string>, const char*>& own()
 {
     static const std::map<std::pair<K, std::string>, const char*> help {
         // Epoch Verb
+        // QUEUE-0.1.37 Q21 (round 194t): the shared "warp" (a reverb's delay lines) was shown for Pocket Tape Stop's speed curve
+        { { K::pocketTapeStop, "warp" }, TR_NOOP ("Bends the speed curve of a stop and a start: 0% is a straight ramp; other values make the speed change faster at the beginning or at the end") },
         { { K::epochVerb, "mode" }, TR_NOOP ("The reverb algorithm: halls, rooms, plates, chambers and unreal spaces") },
         { { K::epochVerb, "color" }, TR_NOOP ("The era of the algorithm: 1970s = dark and grainy, 1980s = brighter, Now = full range") },
         { { K::epochVerb, "attack" }, TR_NOOP ("How the reverb builds up: low = immediate, high = a slow swell") },

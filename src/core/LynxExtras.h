@@ -389,6 +389,10 @@ inline constexpr Item items[] = {
       TR_NOOP ("The Tracker shows a pattern's notes as rows and channels. Off, the menus, the command palette, the guides and the Simple layout's dock don't offer it, its window closes, and Shift+F7 is free for a shortcut of your own. Your notes and projects stay as they are, and .mod, .xm, .s3m and .it files still open. Its only switch is here."),
       "ui-options.txt:trackerShown" },
     // #305: FL 2026 does nothing on a double-click on its empty workspace (live check 190so, w2-w4)
+    // round 194t (issues #563 / #557): FL keeps a pattern's and its track's names apart (checked 12-28); on by default
+    { "playlist.patternRenamesTrack", TR_NOOP ("Playlist"), TR_NOOP ("Renaming a pattern renames its Playlist track"),
+      TR_NOOP ("When a Playlist track holds only one pattern's clips, renaming the pattern renames the track too, as long as the track still has its default name or the pattern's old name. A name you typed for the track stays. FL Studio keeps the two names apart: switch this off for FL's way. Its only switch is here."),
+      "ui-options.txt:patternRenamesTrack" },
     // round 194t (issue #594): FL 2026.1.7 opens no window on Create automation clip (checked 12-27); LYNX always did
     { "windows.automationEditorOnCreate", TR_NOOP ("Windows"), TR_NOOP ("Open the automation editor when creating automation"),
       TR_NOOP ("Create automation clip opens the new clip's editor window at once. Off, as in FL Studio: the clip appears in the Playlist, selected, and a double-click on it opens the editor. Also in Options."),
@@ -573,6 +577,10 @@ inline constexpr Item items[] = {
     { "plugins.popOutButton", TR_NOOP ("Plugins"), TR_NOOP ("Pop-out button on docked plugin windows (LYNX)"),
       TR_NOOP ("A docked plugin window's title strip has a button that pops it out into a window of its own, which you can move anywhere, even outside LYNX; a popped-out window's header has one to dock it back. FL Studio has only its menu's Detached item, which stays. Its only switch is here."),
       "ui-options.txt:pluginPopOutButton" },
+    // round 192c (the coordinator's decision, 28 Dec; ui/WindowPlaces.h): on by default, off in FL-exact
+    { "plugins.drawnSizes", TR_NOOP ("Plugins"), TR_NOOP ("Remember drawn plugin window sizes (LYNX)"),
+      TR_NOOP ("The window of one of LYNX's instruments that you drew larger or smaller opens at that size again, also after the project is saved and opened. Off: it opens where it was, at its usual size, as Patcher does in FL Studio. Its only switch is here."),
+      "ui-options.txt:rememberDrawnSizes" },
     // round 191u (items c1, c2, e1; owner decision O6, core/Discover.h): off by default, on in FL-exact
     { "menus.flExact", TR_NOOP ("Windows"), TR_NOOP ("FL-exact menus"),
       TR_NOOP ("Puts the menu bar back as it was before LYNX's own sections: Layout style in the middle of View, Welcome... in Help without Work like or What LYNX can do, and no LYNX SHARE groups in Add, Options, Tools and File › Export. The FL-exact button turns it on. Its only switch is here."),

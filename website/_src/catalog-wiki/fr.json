@@ -10551,5 +10551,39 @@
 "Faites un clic droit sur un nœud, une broche ou un câble pour obtenir ces menus.",
 "Les sorties audio supplémentaires peuvent aller vers d'autres inserts du Mixer."
 ]
+},
+"fx-surround-panner": {
+"source": "b518b7f181",
+"intro": "Surround Panner place une source autour de l'auditeur, sur l'anneau à hauteur d'oreille d'une configuration 5.1 ou 7.1. Il prend la somme mono de son entrée et envoie un signal par canal, soit vers les canaux du Master (menu de sortie du Master › Canaux du Master (LYNX) en 5.1 ou plus), soit vers une suite d'inserts de bed créée avec Base surround (LYNX). La source ne s'entend alors qu'à travers ces signaux. Quand il ne peut pas envoyer, sur un Master stéréo par exemple, il replie les signaux en stéréo dans sa propre sortie et continue donc de panoramiquer.",
+"controls": [
+[
+"Azimut",
+"Où le son se place autour de vous : 0° est l'avant, -90° la gauche, +90° la droite, 180° l'arrière. Le radar à gauche montre la position."
+],
+[
+"Étalement",
+"Répartit le son sur toutes les enceintes de l'anneau ; à 100 % toutes le jouent de la même façon."
+],
+[
+"5.1 / 7.1",
+"Les enceintes que le panner alimente. Le Master doit avoir au moins autant de canaux."
+],
+[
+"Envoyer vers",
+"Master envoie le signal 1 au canal 1 du Master, le signal 2 au canal 2, etc. Insert N envoie les signaux à l'insert N et aux suivants, un par canal, avant leurs effets et leurs faders."
+],
+[
+"LFE",
+"La part du son qui va aussi au canal LFE (caisson de basses)."
+],
+[
+"Niveau",
+"Le niveau de chaque signal, de -24 dB à +12 dB."
+]
+],
+"tips": [
+"Pour un bed, utilisez le menu d'un insert › Base surround (LYNX), puis réglez Envoyer vers sur le premier insert du bed.",
+"Les gains glissent d'un bloc audio au suivant : automatiser l'Azimut fait tourner le son sans clics."
+]
 }
 }

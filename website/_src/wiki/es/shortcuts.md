@@ -34,7 +34,7 @@ LYNX SHARE deja al sistema las teclas de macOS, GNOME y KDE Plasma. Donde el sis
 | `Space` | Reproduce, o detiene y vuelve al punto donde empezó la reproducción |
 | `Ctrl+Space` | Reproducir o pausar |
 | `Shift+Space` | Reproduce, o se detiene al inicio de la canción o del patrón |
-| `L` | Cambia entre el modo Patrón y el modo Canción |
+| `L`, `Ctrl+L` | Cambia entre el modo Patrón y el modo Canción (Ctrl+L como en FL Studio; el Channel Rack, el Piano Roll y el Mixer usan Ctrl+L para su propio comando) |
 | `R` | Activa o desactiva la grabación |
 | `Shift+R` | Graba audio ahora: arma el insert seleccionado y graba |
 | `Ctrl+M` | Activa o desactiva el metrónomo |

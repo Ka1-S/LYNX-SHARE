@@ -119,6 +119,48 @@ bool hangIsFatalReport (std::string_view hangText);
 // report of the session carries that trace when it has no crash file of its own, and the start-up dialog offers that
 // plugin a separate process.
 constexpr const char* editorCrashStepPrefix = "plugin editor crashed: ";
+// Round 192a (#517, #556): a file of the autosave folder as the steps name it. Windows' separator on every system: 0.1.35.1 finds the crash
+// file of a session by it, also one of this LYNX after a downgrade (192d's reading)
+inline std::string inAutosave (std::string_view file)
+{
+    return "autosave\\" + std::string (file);
+}
+// The words before the file's name in the steps that name one of that folder. Only behind them is a separator changed: a path of the user's with
+// a folder of that name stays as it is
+inline constexpr std::string_view autosaveMarkers[] = { "backtrace in ", "stack in ", ", trace in ", "the unsaved project is kept in " };
+inline std::string withSeparator (std::string text, char from, char to)
+{
+    for (const auto marker : autosaveMarkers)
+    {
+        const auto wanted = std::string (marker) + "autosave" + from;
+        for (auto at = text.find (wanted); at != std::string::npos; at = text.find (wanted, at + wanted.size()))
+            text[at + wanted.size() - 1] = to;
+    }
+    return text;
+}
+// A step as it is stored and sent, whichever separator it came with: the server groups the reports of all systems by it. The preview of a
+// report shows this too: exactly what is sent
+inline std::string storedStep (std::string step) { return withSeparator (std::move (step), '/', '\\'); }
+// ... and as the user reads steps in the start-up box, in crash-history.log and on the page for an issue: with the system's own separator
+inline std::string shownStep (std::string steps)
+{
+#if defined(_WIN32)
+    return steps;
+#else
+    return withSeparator (std::move (steps), '\\', '/');
+#endif
+}
+// Where `before` + "autosave" and a separator of either kind (an older LYNX's step) come last in `text`: the place and the length
+// up to the file's name; npos: nowhere
+inline std::pair<std::size_t, std::size_t> findInAutosave (std::string_view text, std::string_view before)
+{
+    const auto length = before.size() + 9;
+    auto at = std::string_view::npos;
+    for (const auto* folder : { "autosave/", "autosave\\" })
+        if (const auto found = text.rfind (std::string (before) + folder); found != std::string_view::npos && (at == std::string_view::npos || found > at))
+            at = found;
+    return { at, length };
+}
 struct EditorCrashStep
 {
     std::string plugin, traceFile; // both empty when the step is another one

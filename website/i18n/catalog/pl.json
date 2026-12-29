@@ -219,5 +219,6 @@
 "c.fx-soundboard": "Rezonujące pudło: wejście wprawia w drgania bank nastrojonych modów ułożonych jak belka, sztabka marimby, struna, membrana, płyta, piszczałka lub rura.",
 "c.fx-platter": "Efekt zużycia płyty: błąd śledzenia igły i zniekształcenie pinch na dwóch pasmach wejścia, plus trzaski powierzchni.",
 "c.fx-timeprism": "Delay i freezer spektralny: każda częstotliwość ma własny czas delaya, z tilt, spray, shift, feedbackiem i freezerem, który zatrzymuje dźwięk.",
-"c.fx-harmonia": "Rezonator spektralny: wejście pobudza do 256 składowych wybranej częstotliwości, ze stretch, shift, damping, modulacją i unison."
+"c.fx-harmonia": "Rezonator spektralny: wejście pobudza do 256 składowych wybranej częstotliwości, ze stretch, shift, damping, modulacją i unison.",
+"c.fx-surround-panner": "Umieszcza dźwięk na pierścieniu głośników 5.1 lub 7.1 i wysyła po jednym sygnale na kanał do Mastera surround albo do grupy insertów, z rozrzutem i wysyłką LFE."
 }

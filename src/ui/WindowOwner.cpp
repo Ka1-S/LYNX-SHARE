@@ -5,8 +5,10 @@
 #include "ui/WindowHints.h"
 #include "ui/WindowHintsX11.h"
 #include "engine/PluginSandbox.h"
+#include "engine/StuckExport.h"
 #include "core/HostKeyGate.h"
 #include "ui/NativeChild.h"
+#include "ui/WindowPlaces.h"
 #include "ui/Workspace.h"
 #include "core/DockStack.h"
 #include "core/LayoutStyle.h"
@@ -36,7 +38,7 @@ namespace juce
 bool lynxSwitchedOff (const char* name); // (a JUCE fix's LYNX_FIX<n>=0, in a test only; cmake/LynxPatchJuce.cmake)
 extern int lynxMenuForegroundOverride; // (issue #541: cmake/LynxPatchJuce.cmake fix 610, juce_PopupMenu.cpp)
 int lynxStopProgressWindows(); // (round 192b: fix 682, juce_ThreadWithProgressWindow.cpp)
-extern void (*lynxProgressWindowTick) (ThreadWithProgressWindow&, uint32 stoppedForMs);
+extern void (*lynxProgressWindowTick) (ThreadWithProgressWindow&, uint32 stoppedForMs, double progress, const String& message);
 }
 
 #if JUCE_WINDOWS
@@ -1106,54 +1108,114 @@ void putWindowsBack (const std::vector<juce::Component::SafePointer<juce::Compon
 // Round 192b: a quit while an export (or any other work with a progress box) runs. The engine went while its thread still
 // rendered with it. Now that work is told to stop, as its Cancel does (cmake/LynxPatchJuce.cmake, fix 682), and `then` runs
 // once it has ended; this thread keeps running meanwhile, because the export gives its plugins back on it.
-juce::String pluginStuckInBlock (double seconds); // (engine/PluginHost.h, whose headers and <intrin.h> above don't go together on Windows)
 namespace
 {
 ProgressEnd progressEnd;
 bool quitting = false;
 constexpr double stuckSeconds = 10.0;
 juce::Component::SafePointer<juce::AlertWindow> progressBox; // (the last one that ticked)
-constexpr int askAfterMs = 30000, askWithoutNameMs = 120000, endAfterMs = 60000;
+juce::int64 fileStillSince = 0; // (since when nothing has moved in the box of a file being written: progressWindowTick)
+int failuresShown = 0;          // (sayWhatFailed)
+int askAfterMs = 30000, askWithoutNameMs = 120000; // (progressBoxWaitsForTest)
+constexpr int endAfterMs = 60000;
 
 // ten times a second for every progress box, on the message thread; `stoppedForMs`: since its thread was told to stop (0: not)
-void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 stoppedForMs)
+void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 stoppedForMs, double progress, const juce::String& message)
 {
-    const auto plugin = pluginStuckInBlock (stuckSeconds); // (also when nothing is stopped: a save then doesn't ask it)
+    const auto stuck = stuckExport (stuckSeconds);
+    const auto& plugin = stuck.plugin; // (also when nothing is stopped: a save then doesn't ask it)
     auto* box = window.getAlertWindow();
     if (box == nullptr)
         return;
     progressBox = box;
-    static const juce::Identifier unsaved ("lynxUnsaved");
+    static const juce::Identifier unsaved ("lynxUnsaved"), ownText ("lynxOwnText");
+    const auto say = [&window, box] (const juce::String& text) {
+        box->getProperties().set (ownText, text);
+        window.setStatusMessage (text);
+    };
     const auto notSaved = box->getProperties()[unsaved].toString();
+    // since when its bar and its line of text have stood still (a bar without steps always does; a line this function wrote is no sign of life)
+    static const juce::Identifier barSeen ("lynxBar"), textSeen ("lynxText"), shownSince ("lynxShownSince"), cpuSeen ("lynxCpu");
+    auto& seen = box->getProperties();
+    const auto now = juce::Time::currentTimeMillis();
+    const auto text = message == seen[ownText].toString() ? seen[textSeen].toString() : message;
+    if (! seen.contains (shownSince) || ! juce::exactlyEqual ((double) seen[barSeen], progress) || text != seen[textSeen].toString())
+    {
+        seen.set (shownSince, now);
+        seen.set (barSeen, progress);
+        seen.set (textSeen, text);
+    }
+    if (const auto cpu = BoxWorker::cpuMs (window); cpu >= 0 && cpu - (juce::int64) seen.getWithDefault (cpuSeen, -1000) >= 10) // (nothing new to show, but it works)
+    {
+        seen.set (shownSince, now);
+        seen.set (cpuSeen, (juce::int64) cpu);
+    }
+    const auto standsStill = now - (juce::int64) seen[shownSince] >= askAfterMs;
+    static const juce::Identifier asked ("lynxAsked");
+    // (a zipped loop package or a DAWproject file being written: its Cancel is taken between two steps, not while a drive does not answer.
+    // So it is over the time as soon as nothing has moved in it for that long, clicked or not)
+    // (a quit tells it to stop too, but is not the user's Cancel: the file is still written, also when LYNX stays after all)
+    static const juce::Identifier byQuit ("lynxByQuit");
+    const auto told = stoppedForMs != 0;
+    if (told && quitting)
+        seen.set (byQuit, true);
+    if (told && ! seen.contains (byQuit))
+        BoxWorker::cancel (window);
+    if (BoxWorker::has (window))
+    {
+        fileStillSince = (juce::int64) seen[shownSince];
+        static const juce::Identifier cancelStays ("lynxCancelStays");
+        if (seen.contains (byQuit) && ! seen.contains (cancelStays) && ! seen.contains (asked)) // (told to stop already, so JUCE's click on it would say nothing new)
+        {
+            seen.set (cancelStays, true);
+            box->getButton (0)->onClick = [&window] { BoxWorker::cancel (window); }; // (the box is the window's own: while it is there, so is the window)
+        }
+        if (seen.contains (byQuit) && ! seen.contains (asked) && ! standsStill)
+        {
+            if (quitting) // (below its own line, which goes on; here and now, or the line would come and go)
+            {
+                const auto both = text + "\n\n" + tr ("LYNX SHARE closes by itself as soon as the file is written.");
+                say (both);
+                box->setMessage (both);
+                return;
+            }
+            stoppedForMs = 0;
+        }
+    }
+    if (progressEnd.end != nullptr && (seen.contains (asked) || (BoxWorker::has (window) && standsStill)))
+        stoppedForMs = std::max (stoppedForMs, (juce::uint32) askAfterMs);
     if (stoppedForMs < (juce::uint32) askAfterMs)
     {
-        if (notSaved.isNotEmpty()) // (after the export's own line, which its thread may still write)
-            window.setStatusMessage (notSaved);
+        if (notSaved.isNotEmpty()) // (below the export's own line)
+            say (text.isNotEmpty() ? text + "\n\n" + notSaved : notSaved);
         return;
     }
-    const auto who = (plugin.isNotEmpty() ? tr ("{0} isn't answering, so this can't be stopped.", { plugin }) : tr ("This can't be stopped at the moment.")) + (notSaved.isNotEmpty() ? "\n\n" + notSaved : juce::String());
+    const auto who = (plugin.isNotEmpty() ? tr ("{0} isn't answering, so this can't be stopped.", { plugin }) : stuck.withPlugins ? tr ("A plugin isn't answering, so this can't be stopped.") : tr ("This can't be stopped at the moment.")) + (notSaved.isNotEmpty() ? "\n\n" + notSaved : juce::String());
     if (quitting)
     {
-        window.setStatusMessage (who + "\n\n" + tr ("LYNX SHARE closes by itself in a moment."));
+        say (who + "\n\n" + tr ("LYNX SHARE closes by itself in a moment."));
         return;
     }
-    static const juce::Identifier asked ("lynxAsked"), waitUntil ("lynxWaitUntil"), failure ("lynxFailure");
+    static const juce::Identifier waitUntil ("lynxWaitUntil"), failure ("lynxFailure");
     auto& state = box->getProperties();
-    // (without a plugin to name it may only be slow, packing files or scanning plugins: the offer to quit comes later)
-    const auto offers = progressEnd.end != nullptr && (plugin.isNotEmpty() || stoppedForMs >= (juce::uint32) askWithoutNameMs);
+    // (an export that has not stopped after half a minute will not; other work, packing files or scanning plugins, may only be slow as long as its box
+    // shows that it goes on: then the offer comes later)
+    const auto offers = progressEnd.end != nullptr && (plugin.isNotEmpty() || stuck.running || standsStill || stoppedForMs >= (juce::uint32) askWithoutNameMs);
     if (! state.contains (asked) && offers)
     {
         state.set (asked, true);
         const juce::Component::SafePointer<juce::AlertWindow> safe (box);
         if (box->getNumButtons() == 0)
             box->addButton ({}, 0);
-        auto* quit = box->getButton (0); // (it was Cancel, which has done all it can)
+        auto* quit = box->getButton (0); // (it was Cancel, which has done all it can; not clicked yet, it moves to the end)
         quit->setButtonText (tr ("Save a copy and quit"));
         quit->clearShortcuts();
-        quit->onClick = [safe] {
+        quit->onClick = [safe, &window] { // (the box is the window's own: while it is there, so is the window)
+            if (safe == nullptr || ! window.isThreadRunning()) // (it has just ended after all: the box goes in a moment, nothing is lost)
+                return;
             juce::String error;
-            if (progressEnd.saveCopy == nullptr || progressEnd.saveCopy (error, pluginStuckInBlock (stuckSeconds)))
-                progressEnd.end (pluginStuckInBlock (stuckSeconds));
+            if (progressEnd.saveCopy == nullptr || progressEnd.saveCopy (error, stuckExport (stuckSeconds).plugin))
+                progressEnd.end (stuckExport (stuckSeconds).plugin);
             else if (safe != nullptr)
                 safe->getProperties().set (failure, error);
         };
@@ -1166,28 +1228,38 @@ void progressWindowTick (juce::ThreadWithProgressWindow& window, juce::uint32 st
             safe->getProperties().remove (failure);
             safe->getButton (1)->setEnabled (false);
         };
+        if (! told)
+            box->addButton (tr ("Cancel"), 2);
         keep->grabKeyboardFocus();
         crashguard::note ("an export does not stop" + (plugin.isNotEmpty() ? ": " + plugin.toStdString() + " is still in its block" : std::string()));
     }
     const auto waits = (juce::int64) state.getWithDefault (waitUntil, 0) > juce::Time::currentTimeMillis();
     if (! state.contains (asked))
     {
-        window.setStatusMessage (who);
+        say (who);
         return;
     }
+    if (auto* cancel = box->getButton (2); cancel != nullptr && told) // (the box is there again after the click: the file goes as soon as the drive answers)
+        cancel->setEnabled (false);
     if (auto* keep = box->getButton (1); keep != nullptr && ! waits && ! keep->isEnabled())
     {
         keep->setEnabled (true);
         keep->grabKeyboardFocus();
     }
     if (const auto error = state[failure].toString(); error.isNotEmpty())
-        window.setStatusMessage (tr ("Could not save: see the reason below, then try again") + "\n\n" + error);
+        say (tr ("Could not save: see the reason below, then try again") + "\n\n" + error);
     else if (waits)
-        window.setStatusMessage (plugin.isNotEmpty() ? tr ("Waiting for {0}...", { plugin }) : tr ("Waiting..."));
+        say (plugin.isNotEmpty() ? tr ("Waiting for {0}...", { plugin }) : tr ("Waiting..."));
     else
-        window.setStatusMessage (who + "\n\n" + tr ("You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it."));
+        say (who + "\n\n" + tr ("You can keep waiting, or save a copy of the project and quit. The copy has the plugin settings LYNX SHARE read last; the next start offers to open it."));
 }
 } // namespace
+
+void progressBoxWaitsForTest (int askMs, int withoutNameMs)
+{
+    askAfterMs = askMs;
+    askWithoutNameMs = withoutNameMs;
+}
 
 void watchProgressWindows (ProgressEnd how)
 {
@@ -1228,6 +1300,16 @@ bool sayInProgressBox (const juce::String& whyNotSaved, std::function<void()> la
     return true;
 }
 
+bool writesAFile() { return BoxWorker::any(); }
+
+void sayWhatFailed (const juce::String& title, const juce::String& text, juce::Component* parent)
+{
+    ++failuresShown;
+    if (progressEnd.back)
+        progressEnd.back(); // (round 192a: a quit had taken LYNX off the screen)
+    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, title, text, {}, parent, juce::ModalCallbackFunction::create ([] (int) { --failuresShown; }));
+}
+
 void stopProgressWindowsThen (std::function<void()> then, double waitedMs, double lookedMs)
 {
     // (round 192a: by the clock. It was counted, 50 ms for each look, but these come later than that: on a Mac every 78 ms, and the minute
@@ -1239,15 +1321,28 @@ void stopProgressWindowsThen (std::function<void()> then, double waitedMs, doubl
     if (lookedMs <= 0.0)
         minuteUp = false;
     quitting = juce::lynxStopProgressWindows() > 0;
-    // round 192a: the user has closed LYNX: an export that has been told to stop is waited for with nothing on the screen
-    if (quitting && lookedMs <= 0.0 && progressEnd.away)
+    const auto writes = writesAFile();
+    // round 192a: the user has closed LYNX: an export that has been told to stop is waited for with nothing on the screen. Not while a file
+    // is still being written to its end: LYNX must not look closed before that is whole
+    static bool left = false; // (once for each quit: a LYNX that came back stays)
+    if (lookedMs <= 0.0)
+        left = false;
+    if (quitting && ! writes && ! left && progressEnd.away)
+    {
+        left = true;
         progressEnd.away();
-    if (! quitting)
+    }
+    // (a file that is still being written gets its time: the minute is one in which nothing moves)
+    if (writes)
+        waitedMs = std::clamp ((double) (juce::Time::currentTimeMillis() - fileStillSince), 0.0, waitedMs);
+    if (! quitting && failuresShown > 0) // (it is read first)
+        juce::Timer::callAfterDelay (50, [then = std::move (then), now] { stopProgressWindowsThen (then, 0.0, now); });
+    else if (! quitting)
         then();
     else if (waitedMs >= endAfterMs && progressEnd.end != nullptr)
     {
         if (! std::exchange (minuteUp, true))
-            progressEnd.end (pluginStuckInBlock (stuckSeconds));
+            progressEnd.end (stuckExport (stuckSeconds).plugin);
         quitting = false; // (round 192a: it came back, so LYNX stays: the project is nowhere on the disk. The box offers "Save a copy and quit")
     }
     else
@@ -1461,6 +1556,86 @@ void keepAboveMainWindow (juce::Component& window)
     applyOwnership (window);
 }
 
+namespace
+{
+bool proportionOn = true;
+}
+void setKeepsProportionForTest (bool on) { proportionOn = on; }
+bool keepsProportionNow() noexcept { return proportionOn; }
+
+juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juce::Point<int> room, bool kept)
+{
+    const juce::Point<int> cut (juce::jmin (size.x, room.x), juce::jmin (size.y, room.y));
+    const auto* keeps = dynamic_cast<KeepsProportion*> (&window);
+    if (keeps == nullptr || ! proportionOn)
+        return cut;
+    const auto page = keeps->proportionPage();
+    auto* resizable = dynamic_cast<juce::ResizableWindow*> (&window);
+    if (cut == size && ! (kept && page.always))
+    {
+        const auto* limits = kept && resizable != nullptr ? resizable->getConstrainer() : nullptr;
+        return limits == nullptr ? cut : juce::Point<int> (juce::jmax (cut.x, juce::jmin (limits->getMinimumWidth(), room.x)), juce::jmax (cut.y, juce::jmin (limits->getMinimumHeight(), room.y)));
+    }
+    juce::BorderSize<int> border;
+    if (resizable != nullptr)
+        border = resizable->getContentComponentBorder();
+    const auto besideX = border.getLeftAndRight(), besideY = border.getTopAndBottom() + page.fixedHeight;
+    if (page.width <= 0 || page.height <= 0)
+        return cut;
+    const auto factorIn = [&] (juce::Point<int> s) { return juce::jmin ((s.x - besideX) / (double) page.width, (s.y - besideY) / (double) page.height); };
+    auto factor = factorIn (cut);
+    if (kept && page.most > 0.0)
+        factor = juce::jmin (juce::jlimit (page.least, page.most, factor), factorIn (room));
+    if (factor <= 0.0)
+        return cut;
+    const juce::Point<int> fitted (juce::jmin (room.x, juce::roundToInt (page.width * factor) + besideX), juce::jmin (room.y, juce::roundToInt (page.height * factor) + besideY));
+    return cut == size && std::abs (size.x - fitted.x) <= 2 && std::abs (size.y - fitted.y) <= 2 ? size : fitted; // (a rounding of the kept size)
+}
+
+namespace
+{
+const juce::Identifier wantedWidth ("lynxWantedWidth"), wantedHeight ("lynxWantedHeight"), fittedWidth ("lynxFittedWidth"), fittedHeight ("lynxFittedHeight");
+}
+
+ShownPage shownPage (const juce::Component& window)
+{
+    const auto* keeps = dynamic_cast<const KeepsProportion*> (&window);
+    if (keeps == nullptr)
+        return {};
+    const auto page = keeps->proportionPage();
+    if (page.width <= 0 || page.height <= 0)
+        return {};
+    juce::BorderSize<int> border;
+    if (auto* resizable = dynamic_cast<const juce::ResizableWindow*> (&window))
+        border = resizable->getContentComponentBorder();
+    return { { page.width, page.height }, { border.getLeftAndRight(), border.getTopAndBottom() + page.fixedHeight }, page.kind };
+}
+
+juce::Point<int> wantedSize (const juce::Component& window)
+{
+    const auto& p = window.getProperties();
+    const juce::Point<int> now (window.getWidth(), window.getHeight());
+    // (a window manager may round by a pixel or two)
+    if (! p.contains (wantedWidth) || std::abs ((int) p[fittedWidth] - now.x) > 2 || std::abs ((int) p[fittedHeight] - now.y) > 2)
+        return now;
+    return { (int) p[wantedWidth], (int) p[wantedHeight] };
+}
+
+void noteFitted (juce::Component& window, juce::Point<int> wanted, juce::Point<int> fitted)
+{
+    auto& p = window.getProperties();
+    if (wanted == fitted || ! proportionOn)
+    {
+        for (const auto& name : { wantedWidth, wantedHeight, fittedWidth, fittedHeight })
+            p.remove (name);
+        return;
+    }
+    p.set (wantedWidth, wanted.x);
+    p.set (wantedHeight, wanted.y);
+    p.set (fittedWidth, fitted.x);
+    p.set (fittedHeight, fitted.y);
+}
+
 void fitWindowOnScreen (juce::Component& window)
 {
     if (! window.isOnDesktop() || ! window.isVisible() || nativechild::isAttached (window)) // (docked: placed in the workspace)
@@ -1486,14 +1661,17 @@ void fitWindowOnScreen (juce::Component& window)
     auto content = bounds;
     if (resizable != nullptr && resizable->isResizable())
     {
-        auto w = juce::jmin (content.getWidth(), area.getWidth() - frame.getLeftAndRight());
-        auto h = juce::jmin (content.getHeight(), area.getHeight() - frame.getTopAndBottom());
+        const auto keeps = proportionOn && dynamic_cast<KeepsProportion*> (&window) != nullptr;
+        const juce::Point<int> now (content.getWidth(), content.getHeight()), wanted = keeps ? wantedSize (window) : now;
+        auto [w, h] = sizeWithin (window, wanted, { area.getWidth() - frame.getLeftAndRight(), area.getHeight() - frame.getTopAndBottom() }, wanted != now);
         if (auto* limits = resizable->getConstrainer())
         {
             w = juce::jmax (w, limits->getMinimumWidth());
             h = juce::jmax (h, limits->getMinimumHeight());
         }
         content.setSize (juce::jmax (1, w), juce::jmax (1, h));
+        if (keeps)
+            noteFitted (window, wanted, { content.getWidth(), content.getHeight() });
     }
     const auto outer = frame.addedTo (content);
     const auto placed = windowfit::place ({ outer.getX(), outer.getY(), outer.getWidth(), outer.getHeight() },
@@ -2216,6 +2394,11 @@ juce::Rectangle<int> dockedFit (juce::Component& window, juce::Rectangle<int> r,
         auto best = r.withSize ((int) std::floor (r.getWidth() * factor), (int) std::floor (r.getHeight() * factor));
         c->checkBounds (best, old, { -(1 << 20), -(1 << 20), 1 << 21, 1 << 21 }, false, false, true, true);
         best.setPosition (old.getPosition());
+        if (keepsProportionNow() && dynamic_cast<KeepsProportion*> (&window) != nullptr) // (round 192c: the page's own proportion)
+        {
+            const auto size = sizeWithin (window, { old.getWidth(), old.getHeight() }, { area.getWidth(), area.getHeight() });
+            best = old.withSize (juce::jmax (size.x, c->getMinimumWidth()), juce::jmax (size.y, c->getMinimumHeight()));
+        }
         if (! fits (best) || best.isEmpty())
             best = shrunk (true, true);
         for (const auto [bottom, right] : { std::pair { true, false }, std::pair { false, true } })

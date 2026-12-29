@@ -1,6 +1,7 @@
 #include "ui/DawProjectExport.h"
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
+#include "engine/StuckExport.h"
 
 #include <map>
 #include <thread>
@@ -10,6 +11,7 @@
 #include "engine/ProjectFile.h"
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
+#include "ui/WindowOwner.h" // (round 192b: sayWhatFailed)
 #include "ui/AlsExportDialog.h" // (round 190rm: samples other apps cannot read, as WAV)
 
 namespace lynx
@@ -63,7 +65,7 @@ PluginRecords collectPluginRecords (const Song& song, PluginHost& host)
 }
 
 bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (const PluginRef&, bool)> pluginRecord, const juce::File& target,
-                juce::StringArray& notes, juce::String& error);
+                juce::StringArray& notes, juce::String& error, const std::function<bool (juce::int64, const juce::String&)>& read = {}); // (`read`: the samples' bytes so far, the sample at hand; then the file's own, no sample; -1: only asked. False stops it: the target is as it was)
 } // namespace
 
 bool writeDawProjectFile (const Song& song, PluginHost* host, const juce::File& target, juce::StringArray& notes, juce::String& error)
@@ -77,7 +79,7 @@ bool writeDawProjectFile (const Song& song, PluginHost* host, const juce::File& 
 namespace
 {
 bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (const PluginRef&, bool)> pluginRecord, const juce::File& target,
-                juce::StringArray& notes, juce::String& error)
+                juce::StringArray& notes, juce::String& error, const std::function<bool (juce::int64, const juce::String&)>& read)
 {
     juce::AudioFormatManager formats;
     registerAudioFormats (formats);
@@ -100,21 +102,35 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
         double seconds = 0.0;
         int rate = 0, channels = 0;
     };
+    // (thrown out of readFile, embeddedName and sampleFormat below, through exportDawProject, which has no other way out of a song: nothing on
+    // that way may be noexcept)
+    struct Cancelled {};
+    const auto goesOn = [&read] { return ! read || read (-1, {}); };
     std::map<std::string, Decoded> decoded;
-    const auto decodedFor = [&decoded] (const std::string& path) -> Decoded& {
+    juce::int64 bytesRead = 0;
+    const auto decodedFor = [&decoded, &bytesRead, &read, &goesOn] (const std::string& path) -> Decoded& {
         auto it = decoded.find (path);
         if (it == decoded.end())
         {
             Decoded d;
             const juce::File file (fromUtf8 (path));
             d.needs = file.existsAsFile() && sampleNeedsWavForOtherApps (file);
+            if (d.needs && read) // (one long sample takes a while)
+                read (bytesRead, file.getFileName());
             if (d.needs)
-                d.wav = decodedWavForOtherApps (file, d.seconds, d.rate, d.channels, &d.flac);
+                d.wav = decodedWavForOtherApps (file, d.seconds, d.rate, d.channels, &d.flac, goesOn);
+            if (! goesOn())
+                throw Cancelled();
             it = decoded.emplace (path, std::move (d)).first;
         }
         return it->second;
     };
-    options.readFile = [decodedFor] (const std::string& path) {
+    options.readFile = [decodedFor, &bytesRead, &read] (const std::string& path) {
+        const auto tell = [&] (std::size_t n) {
+            bytesRead += (juce::int64) n;
+            if (read && ! read (bytesRead, juce::File (fromUtf8 (path)).getFileName()))
+                throw Cancelled();
+        };
         const juce::File file (fromUtf8 (path));
         if (auto& d = decodedFor (path); d.needs)
         {
@@ -123,12 +139,14 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
             const auto* bytes = static_cast<const std::uint8_t*> (d.wav.getData());
             std::vector<std::uint8_t> out (bytes, bytes + d.wav.getSize());
             d.wav.reset(); // (embedded once: the export keeps the entry's path)
+            tell (out.size());
             return out;
         }
         juce::MemoryBlock data;
         if (! file.existsAsFile() || file.getSize() > maxEmbeddedBytes || ! file.loadFileAsData (data))
             return std::vector<std::uint8_t> {};
         const auto* bytes = static_cast<const std::uint8_t*> (data.getData());
+        tell (data.getSize());
         return std::vector<std::uint8_t> (bytes, bytes + data.getSize());
     };
     options.embeddedName = [decodedFor] (const std::string& path) {
@@ -163,6 +181,10 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
     {
         result = exportDawProject (song, options);
     }
+    catch (const Cancelled&)
+    {
+        return false;
+    }
     catch (const std::exception& e)
     {
         error = tr ("The DAWproject file could not be written (check the folder and the free disk space)") + ": " + lynx::utf8text::toJuce (e.what());
@@ -181,7 +203,8 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
         return false;
     }
     // (round 190rm: the checked writer: a full disk left a cut .dawproject that "exported" before)
-    if (juce::String why; ! safewrite::writeData (target, result.bytes.data(), result.bytes.size(), why))
+    if (juce::String why; ! safewrite::writeData (target, result.bytes.data(), result.bytes.size(), why,
+                                                      read ? [&read] (juce::int64 bytes) { return read (bytes, {}); } : safewrite::Told()))
     {
         error = tr ("Not written: {0}. {1} was not changed.", { tr (why), target.getFileName() });
         return false;
@@ -196,29 +219,38 @@ class DawProjectThread final : public juce::ThreadWithProgressWindow
 {
 public:
     DawProjectThread (Song s, PluginRecords r, juce::File t, juce::Component* p)
-        : juce::ThreadWithProgressWindow (tr ("Export DAWproject"), true, false), song (std::move (s)), records (std::move (r)), target (std::move (t)), parent (p)
+        : juce::ThreadWithProgressWindow (tr ("Export DAWproject"), true, true), song (std::move (s)), records (std::move (r)), target (std::move (t)), parent (p)
     {
         setStatusMessage (tr ("Writing {0}...", { target.getFileName() }));
     }
     void run() override
     {
+        const BoxWorker works (*this);
         setProgress (-1.0); // (no steps to count: a moving bar)
         ok = writeWith (song, [this] (const PluginRef& ref, bool instrument) -> std::optional<ForeignPlugin> {
                             const auto it = records.find (recordKey (ref, instrument));
                             return it != records.end() ? it->second : std::nullopt;
                         },
-                        target, notes, error);
+                        target, notes, error, [this, &works] (juce::int64 bytes, const juce::String& sample) {
+                            if (works.cancelled()) // (round 192b: Cancel, between two steps)
+                                return false;
+                            if (bytes >= 0)
+                                setStatusMessage (tr ("Writing {0}...", { target.getFileName() }) + " " + juce::String (bytes >> 20) + " MB" + (sample.isNotEmpty() ? ", " + sample : juce::String())); // (round 192b: it goes on)
+                            return true;
+                        });
+        cancelled = ! ok && works.cancelled();
     }
     void threadComplete (bool) override
     {
-        report (ok, target, notes, error, parent.getComponent());
+        if (! cancelled)
+            report (ok, target, notes, error, parent.getComponent());
         juce::MessageManager::callAsync ([this] { delete this; });
     }
     static void report (bool ok, const juce::File& target, const juce::StringArray& notes, const juce::String& error, juce::Component* parent)
     {
         if (! ok)
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export DAWproject"), error, {}, parent);
+            sayWhatFailed (tr ("Export DAWproject"), error, parent);
             return;
         }
         // the report: what had no counterpart (at most 30 lines here; the count of the rest)
@@ -241,7 +273,7 @@ private:
     PluginRecords records;
     juce::File target;
     juce::Component::SafePointer<juce::Component> parent;
-    bool ok = false;
+    bool ok = false, cancelled = false;
     juce::StringArray notes;
     juce::String error;
 };

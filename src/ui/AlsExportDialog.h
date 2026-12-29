@@ -23,10 +23,12 @@ juce::File writeAlsProject (const Song& song, PluginHost* host, AlsVersion versi
 // decoding the FLAC back (bit for bit); *flac says which was written. FL's Ogg Vorbis samples decode to values on no
 // integer grid (and often over full scale), so they stay 32-bit float WAV; FL's WavPack samples become FLAC.
 bool sampleNeedsWavForOtherApps (const juce::File& file);
-juce::MemoryBlock decodedWavForOtherApps (const juce::File& file, double& seconds, int& sampleRate, int& channels, bool* flac = nullptr);
+juce::MemoryBlock decodedWavForOtherApps (const juce::File& file, double& seconds, int& sampleRate, int& channels, bool* flac = nullptr,
+                                         const std::function<bool()>& goesOn = {}); // (round 192b: false between two blocks: given up, empty)
 // (exposed for the check) the planes as a FLAC of the smallest exact bit depth (16 or 24), verified by decoding it back;
 // empty when the samples are not exactly on such a grid, reach full scale, or the round trip differs
-juce::MemoryBlock losslessFlacOf (const float* const* planes, int channels, juce::int64 frames, double sampleRate, int* bitsUsed = nullptr);
+juce::MemoryBlock losslessFlacOf (const float* const* planes, int channels, juce::int64 frames, double sampleRate, int* bitsUsed = nullptr,
+                                  const std::function<bool()>& goesOn = {});
 
 // The panel only (--snapshot); nothing is written.
 std::unique_ptr<juce::Component> makeAlsExportPanel (AudioEngine& engine);

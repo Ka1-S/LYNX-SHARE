@@ -343,7 +343,39 @@
             kit.snap (pl, { 0, 0, juce::jmin (700, pl.getWidth()), juce::jmin (520, pl.getHeight()) }, "573-linked");
             offline.undo();
             settle();
-            kit.check ("#573 Ctrl+L is that action in the Playlist", keys::KeyMap (oskeys::Platform::flReference()).find ({ 'L', keys::ctrl }, keys::Context::playlist, false) == "playlist.linkEmptyTracks");
+            // (round 194t: Alt+Shift+L; Ctrl+L stays FL's Pattern / Song switch in the Playlist)
+            kit.check ("#573 Alt+Shift+L is that action in the Playlist", keys::KeyMap (oskeys::Platform::flReference()).find ({ 'L', keys::alt | keys::shift }, keys::Context::playlist, false) == "playlist.linkEmptyTracks");
+            kit.check ("#573 Ctrl+L in the Playlist switches Pattern / Song, as in FL", keys::KeyMap (oskeys::Platform::flReference()).find ({ 'L', keys::ctrl }, keys::Context::playlist, false) == "playlist.toggleMode");
+            if (const auto* a = keys::findAction ("playlist.toggleMode"))
+            {
+                const auto langWas = i18n::current();
+                i18n::apply ("pt-BR");
+                kit.check ("#573 Manage shortcuts names the Playlist's Ctrl+L action apart (pt-BR)", tr (a->description) == juce::String::fromUTF8 ("Modo Pattern / song (Playlist)"), tr (a->description));
+                i18n::apply (langWas);
+            }
+            {
+                // Q46b follow-up (round 194t): in English our own "@context: " keys show without the context, from the
+                // compiled-in tables (no resources folder is read), and a name from outside that looks like one stays
+                const auto langWas = i18n::current();
+                i18n::apply ("en");
+                kit.check ("Q46b our own key \"@gain: Trim\" shows \"Trim\" in English", tr ("@gain: Trim") == "Trim", tr ("@gain: Trim"));
+                const char* outside = "@home: mix"; // (a user's name, not a text to translate: no tr() literal)
+                kit.check ("Q46b an outside name \"@home: mix\" shows as written", tr (outside) == juce::String (outside), tr (outside));
+                {
+                    // (192d's read) every own "@" key through tr() in English: none keeps its "@context: "
+                    juce::StringArray kept;
+                    const auto own = lynx::contextkey::ownKeysFromTable (i18n::tableText ("pt-BR").toStdString());
+                    for (const auto& k : own)
+                        if (tr (k.c_str()).startsWith ("@"))
+                            kept.add (juce::String::fromUTF8 (k.data(), (int) k.size()));
+                    kit.check ("Q46b every own \"@\" key (" + juce::String ((int) own.size()) + ") shows without its context in English",
+                               own.size() > 100 && kept.isEmpty(), kept.joinIntoString (" | ").substring (0, 300));
+                }
+                i18n::apply ("pt-BR");
+                kit.check ("Q46b \"@gain: Trim\" is translated in pt-BR", tr ("@gain: Trim") == juce::String::fromUTF8 ("Ganho"), tr ("@gain: Trim"));
+                kit.check ("Q46b an outside name stays as written in pt-BR too", tr (outside) == juce::String (outside), tr (outside));
+                i18n::apply (langWas);
+            }
             offline.editSong ([] (Song& s) { s.linkTracksToMixer = false; });
             pl.runAction ("playlist.linkEmptyTracks");
             settle();

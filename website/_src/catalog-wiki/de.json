@@ -10551,5 +10551,39 @@
 "Klicke mit rechts auf einen Knoten, einen Pin oder ein Kabel, um diese Menüs zu bekommen.",
 "Zusätzliche Audioausgänge können an andere Mixer-Inserts gehen."
 ]
+},
+"fx-surround-panner": {
+"source": "b518b7f181",
+"intro": "Surround Panner platziert eine Quelle rund um den Hörer, auf dem Ring in Ohrhöhe eines 5.1- oder 7.1-Layouts. Er bildet die Mono-Summe seines Eingangs und sendet je Kanal ein Signal, entweder an die Kanäle des Masters (Ausgangsmenü des Masters › Master-Kanäle (LYNX) auf 5.1 oder mehr) oder an eine Reihe von Bed-Inserts, angelegt mit Surround-Bed (LYNX). Die Quelle ist dann nur über diese Signale zu hören. Kann er nicht senden, etwa bei einem Stereo-Master, faltet er die Signale in seinem eigenen Ausgang auf Stereo herunter und pannt so weiterhin.",
+"controls": [
+[
+"Azimut",
+"Wo der Klang um dich herum sitzt: 0° ist vorn, -90° links, +90° rechts, 180° hinten. Das Radar links zeigt die Position."
+],
+[
+"Verteilung",
+"Verteilt den Klang auf alle Lautsprecher des Rings; bei 100 % spielen ihn alle gleich."
+],
+[
+"5.1 / 7.1",
+"Die Lautsprecher, die der Panner speist. Der Master braucht mindestens so viele Kanäle."
+],
+[
+"Senden an",
+"Master sendet Signal 1 an Master-Kanal 1, Signal 2 an Kanal 2 und so weiter. Insert N sendet die Signale an Insert N und die folgenden, einen pro Kanal, vor deren Effekten und Fadern."
+],
+[
+"LFE",
+"Wie viel des Klangs zusätzlich in den LFE-Kanal (Subwoofer) geht."
+],
+[
+"Pegel",
+"Der Pegel jedes Signals, -24 dB bis +12 dB."
+]
+],
+"tips": [
+"Für ein Bed nimm das Menü eines Inserts › Surround-Bed (LYNX) und stelle dann Senden an auf das erste Insert des Beds.",
+"Die Gains gleiten von einem Audioblock zum nächsten, daher dreht eine Azimut-Automation den Klang ohne Klicks."
+]
 }
 }

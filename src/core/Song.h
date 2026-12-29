@@ -3508,6 +3508,9 @@ struct Song
     // each beat) instead of the off-beat sixteenths, by FL's law on a grid of eighths (100 % = a dotted eighth + a
     // sixteenth; about 67 % lands the "and" on the beat's triplet). Off by default; saved ("swingEighths") only when on.
     bool swingEighths = false;
+    // Round 192f (Q72 / Q73, core/RateOption.h): Settings › Project › "Same sound at every sample rate" (LYNX). Off = FL-exact:
+    // the built-ins FL Studio defines in samples or at 44.1 kHz sound as FL's do at the project's rate
+    bool sameSoundAtEveryRate = false;
     // the seed of the notes' Chance and Velocity Range draws (round 187c, core/NoteChance.h); saved, "New chance seed"
     std::uint32_t chanceSeed = 0;
     std::vector<std::string> channelGroups; // the Channel Rack's filter groups (FL's "All" dropdown), by name

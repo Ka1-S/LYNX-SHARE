@@ -10551,5 +10551,39 @@
 "Fai clic destro su un nodo, un pin o un cavo per ottenere questi menu.",
 "Le uscite audio extra possono andare ad altri insert del Mixer."
 ]
+},
+"fx-surround-panner": {
+"source": "b518b7f181",
+"intro": "Surround Panner colloca una sorgente intorno all'ascoltatore, sull'anello all'altezza delle orecchie di un layout 5.1 o 7.1. Somma in mono il suo ingresso e invia un segnale per canale, ai canali del Master (menu di uscita del Master › Canali del Master (LYNX) su 5.1 o più) oppure a una serie di insert di bed creata con Bed surround (LYNX). La sorgente si sente allora solo attraverso quei segnali. Quando non può inviare, per esempio con un Master stereo, ripiega i segnali in stereo sulla propria uscita, così continua a panoramicare.",
+"controls": [
+[
+"Azimut",
+"Dove si trova il suono intorno a te: 0° è il fronte, -90° la sinistra, +90° la destra, 180° dietro. Il radar a sinistra mostra la posizione."
+],
+[
+"Distribuzione",
+"Distribuisce il suono su tutti i diffusori dell'anello; al 100 % tutti lo suonano allo stesso modo."
+],
+[
+"5.1 / 7.1",
+"I diffusori che il panner alimenta. Il Master deve avere almeno altrettanti canali."
+],
+[
+"Invia a",
+"Master invia il segnale 1 al canale 1 del Master, il segnale 2 al canale 2 e così via. Insert N invia i segnali all'insert N e ai successivi, uno per canale, prima dei loro effetti e fader."
+],
+[
+"LFE",
+"Quanto del suono va anche al canale LFE (subwoofer)."
+],
+[
+"Livello",
+"Il livello di ogni segnale, da -24 dB a +12 dB."
+]
+],
+"tips": [
+"Per un bed, usa il menu di un insert › Bed surround (LYNX), poi imposta Invia a sul primo insert del bed.",
+"I guadagni scorrono da un blocco audio al successivo, quindi automatizzare l'Azimut fa girare il suono senza clic."
+]
 }
 }

@@ -32,6 +32,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
 #include "core/ExportDone.h" // round 190qr (#280)
 #include "core/AutomationCreate.h" // round 194t (#594)
+#include "core/PatternRename.h" // round 194t (#563 / #557)
 #include "core/Sections.h"
 #include "core/AutomationModes.h" // round 190pa (P21)
 #include "core/ChordLane.h"
@@ -159,6 +160,7 @@ extern bool (*lynxMenuShortcutHook) (const KeyPress& key); // (issue #533: cmake
 #include "ui/WindowOwner.h"
 
 #include "engine/PluginSandbox.h"
+#include "engine/StuckExport.h"
 #include "platform/FileTypes.h"
 #include "platform/CrashGuard.h"
 #include "platform/LinuxRealtime.h"
@@ -4433,7 +4435,7 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("transport.pause")) playPause();
     else if (is ("transport.playFromStart")) playFromStart();
     else if (is ("transport.toStart") || is ("playlist.toStart") || is ("pianoRoll.toStart")) moveToStart(); // (issue #195)
-    else if (is ("transport.toggleMode")) toggleMode();
+    else if (is ("transport.toggleMode") || is ("playlist.toggleMode")) toggleMode(); // (issue #573: FL's Ctrl+L in the Playlist)
     else if (is ("transport.nextMarker")) engine.jumpToNextMarker (true);
     else if (id.rfind ("playlist.jumpMarker", 0) == 0 && id.size() == 20) // round 190so (issue #312): "Jump to time marker N"
     {
@@ -9753,7 +9755,7 @@ void MainComponent::showRenamePattern (int index, const juce::String& title)
                              [this, index] (const juce::String& name, std::uint32_t colour) {
                                  if (index < (int) engine.getSong().patterns.size())
                                      engine.editSong ([index, n = name.toStdString(), colour] (Song& s) {
-                                         s.patterns[(std::size_t) index].name = n;
+                                         patternrename::rename (s, index, n); // (#563 / #557: and its track, the extra on)
                                          s.patterns[(std::size_t) index].colour = colour;
                                      });
                              });
@@ -12870,31 +12872,38 @@ class PackageThread final : public juce::ThreadWithProgressWindow
 {
 public:
     PackageThread (Song s, juce::File z)
-        : juce::ThreadWithProgressWindow (tr ("Zipped loop package"), true, false), song (std::move (s)), zip (std::move (z))
+        : juce::ThreadWithProgressWindow (tr ("Zipped loop package"), true, true), song (std::move (s)), zip (std::move (z))
     {
         setStatusMessage (tr ("Writing the package..."));
     }
 
     void run() override
     {
+        const BoxWorker works (*this);
         setProgress (-1.0); // (the copy has no steps to show: a moving bar)
         try
         {
-            ok = ProjectPackage::exportZip (song, zip.getFileNameWithoutExtension(), zip, result, error);
+            ok = ProjectPackage::exportZip (song, zip.getFileNameWithoutExtension(), zip, result, error, [this, &works] (juce::int64 bytes) {
+                if (works.cancelled()) // (round 192b: Cancel, between two steps)
+                    return false;
+                if (bytes >= 0)
+                    setStatusMessage (tr ("Writing the package...") + " " + juce::String (bytes >> 20) + " MB"); // (round 192b: it goes on)
+                return true;
+            });
         }
         catch (const std::exception& e)
         {
             ok = false;
             error = lynx::utf8text::toJuce (e.what());
         }
+        cancelled = ! ok && works.cancelled();
     }
 
     void threadComplete (bool) override
     {
-        if (! ok)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
-                                                    error.isNotEmpty() ? error : tr ("Could not write {0}", { zip.getFullPathName() }));
-        else
+        if (! ok && ! cancelled)
+            sayWhatFailed (tr ("Could not save: see the reason below, then try again"), error.isNotEmpty() ? error : tr ("Could not write {0}", { zip.getFullPathName() }));
+        else if (ok)
         {
             auto text = tr ("{0} saved with {1} samples.", { zip.getFileName(), juce::String (result.files) });
             if (! result.missing.isEmpty())
@@ -12911,7 +12920,7 @@ private:
     juce::File zip;
     ProjectPackage::Result result;
     juce::String error;
-    bool ok = false;
+    bool ok = false, cancelled = false;
 };
 } // namespace
 

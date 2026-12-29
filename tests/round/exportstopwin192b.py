@@ -2,7 +2,7 @@
 """Round 192b: Cancel and the main window's close button while LYNX exports, on Windows, with real mouse and keyboard input (SendInput); any build, the released ones too.
 The Linux rows are in tests/round/exportfreeze192b.py.
 
-  python exportstopwin192b.py <repo> <LYNX.exe> <out folder> <label> [--cancels N] [--middle N] [--last N] [--quits N] [--altf4 N] [--stuck N --plugins <folder>] [--realtime] [--report-only]
+  python exportstopwin192b.py <repo> <LYNX.exe> <out folder> <label> [--cancels N] [--middle N] [--last N] [--quits N] [--altf4 N] [--stuck N --plugins <folder>] [--hung N --plugins <folder>] [--realtime] [--report-only]
 
 Only on a GitHub-hosted runner (tools/wininput.py refuses elsewhere: it takes over the screen).
 Each round: the demo song at 10 BPM (a render of about half a minute), Ctrl+R, Export..., a typed file name, Return, and 1.5 s after the export's
@@ -29,11 +29,12 @@ def option(name, default):
 
 
 cancels, quits, stuck, report_only = option("--cancels", 10), option("--quits", 5), option("--stuck", 0), "--report-only" in sys.argv
+hung = option("--hung", 0)  # (as --stuck, but the wait for the plug-ins before the render never ends: LYNX_TEST_WAIT_HANGS, "named" and "unnamed" N times each)
 altf4, realtime = option("--altf4", 0), "--realtime" in sys.argv
 middle, last, killed = option("--middle", 0), option("--last", 0), option("--killed", 0)
 insert_on = option("--insert-on", 2)  # (the mixer track of the hardware insert; one that no channel plays through: real time, and nothing of the music comes back through the card)
 repeat = option("--repeat", 0)  # (whole exports one after the other in one LYNX, no Cancel in between: what a Cancel is compared with)
-plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if stuck else ""
+plugins = str(Path(sys.argv[sys.argv.index("--plugins") + 1]).resolve()) if stuck or hung else ""
 sys.path.insert(0, str(repo / "tools"))
 import ui_monkey, wininput  # noqa: E402,E401
 
@@ -501,6 +502,8 @@ def round_of(kind, x, n):
 
 
 def stuck_round(kind, n):
+    if kind.startswith("hung"):
+        os.environ.update(LYNX_TEST_MODE="1", LYNX_TEST_WAIT_HANGS=kind.split("-")[1])
     x = Lynx(plugin=True)
     r = {"row": kind, "round": n}
     target = start_export(x, f"{kind}{n}.wav")
@@ -512,7 +515,7 @@ def stuck_round(kind, n):
     time.sleep(6)
     q, t = rect(box), time.time()
     click((q[0] + q[2]) // 2, q[3] - 23)
-    until(lambda: x.proc.poll() is not None or found(x, "text:Save a copy and quit"), 60)
+    until(lambda: x.proc.poll() is not None or found(x, "text:Save a copy and quit"), 150 if kind.startswith("hung") else 60)
     r["asked after s"] = round(time.time() - t, 1) if x.proc.poll() is None and found(x, "text:Save a copy and quit") else None
     picture(x, f"{kind}{n}-asked")
     if r["asked after s"] and n % 2 == 0:
@@ -529,6 +532,8 @@ def stuck_round(kind, n):
     left = lambda: [f"{p.name} {p.stat().st_size}" for p in x.out.glob(f"{kind}{n}*.wav")]
     r.update({"ended after s": round(time.time() - t, 1), "code": x.proc.poll(), "thread killed by force": debug.kills(x.proc.pid),
               "crash files": [p.name for p in (profile / "autosave").glob("crash 2*.txt")], "files left": left(), "log": lines()[-1:]})
+    for name in ("LYNX_TEST_WAIT_HANGS", "LYNX_TEST_MODE"):  # (the next start is a user's)
+        os.environ.pop(name, None)
     if x.proc.poll() is not None:
         x.launch()
         offered = until(lambda: found(x, "text:Open backup"), 20)
@@ -599,6 +604,11 @@ def right(r):
         return False
     if r["row"] == "killed":
         return bool(r["left by the end"]) and not r["left after the next start"] and r["the others are there"]
+    if r["row"].startswith("hung"):  # (the offer after half a minute; the log says what is known, no more)
+        told = "Never Returns" in " ".join(r["log"])
+        return bool(r["code"] == 0 and r["ended after s"] <= 20 and r["asked after s"] and 28 <= r["asked after s"] <= 36 and r.get("still there", True)
+                    and told == (r["row"] == "hung-named") and "could not be stopped" in " ".join(r["log"]) and r.get("files left after the next start") == []
+                    and r.get("the copy") == {"bpm": 10, "plugin": True})
     if r["row"].startswith("stuck"):
         ok = r["code"] == 0 and "Never Returns" in " ".join(r["log"]) and r.get("files left after the next start") == []
         return bool(ok and r["ended after s"] <= 20 and r["asked after s"] and r.get("still there", True) and r.get("the copy") == {"bpm": 10, "plugin": True})
@@ -652,13 +662,19 @@ for n in range(1, stuck + 1):
         r["right"] = right(r)
         results.append(r)
         print(f"{label} {json.dumps(r)}", flush=True)
+for n in range(1, hung + 1):
+    for kind in ("hung-named", "hung-unnamed"):
+        r = stuck_round(kind, n)
+        r["right"] = right(r)
+        results.append(r)
+        print(f"{label} {json.dumps(r)}", flush=True)
 for n in range(1, killed + 1):
     r = killed_round(n)
     r["right"] = right(r)
     results.append(r)
     print(f"{label} {json.dumps(r)}", flush=True)
 (out / f"exportstop-{label}.json").write_text(json.dumps(results, indent=1))
-for row in ("repeated, no Cancel", "cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "killed"):
+for row in ("repeated, no Cancel", "cancel", "cancel-middle", "cancel-last", "whole", "altf4", "quit", "stuck-cancel", "hung-named", "hung-unnamed", "killed"):
     rs = [r for r in results if r["row"] == row]
     if rs:
         print(f"{label}: {row}: {sum(r['right'] for r in rs)} of {len(rs)} right, {sum('problem' in r for r in rs)} not tried, "

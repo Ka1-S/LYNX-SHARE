@@ -261,5 +261,6 @@ inline constexpr Plugin plugins[] {
     { "fx-platter", "Platter", "distortion", TR_NOOP ("Record-wear effect: stylus tracing error and pinch distortion on two bands of the input, plus surface crackle.") },
     { "fx-timeprism", "Timeprism", "delay", TR_NOOP ("Spectral delay and freezer: every frequency gets its own delay time, with tilt, spray, shift, feedback and a freezer that holds the sound.") },
     { "fx-harmonia", "Harmonia", "eq", TR_NOOP ("Spectral resonator: the input excites up to 256 partials of a chosen frequency, with stretch, shift, damping, modulation and unison.") },
+    { "fx-surround-panner", "Surround Panner", "routing", TR_NOOP ("Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send.") },
 };
 } // namespace lynx::toolsguide::catalog

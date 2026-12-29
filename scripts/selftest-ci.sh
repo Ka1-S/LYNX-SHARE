@@ -9,6 +9,8 @@
 # machine), FL Studio's folder as LYNX finds it: what the caller's shell set of these is taken away.
 # Reports: <output folder>/selftest-<k>/selftest.txt. Exit: 0 every group says result=OK and ended without a crash, 1 not, 77 it
 # could not run here (last line "skipped, because ...").
+# Linux (round 192a): a group that still runs after SELFTEST_STACKS_AFTER seconds (1800: twice what a green one takes) leaves the stacks of its threads in
+# selftest-<k>/stacks.txt and is ended.
 set -uo pipefail
 bin="$1"; mkdir -p "$2" || exit 2; out="$(cd "$2" && pwd)"
 [[ -x "$bin" ]] || { echo "selftest-ci: no LYNX at $bin" >&2; exit 2; }
@@ -20,7 +22,7 @@ if [[ "$(uname -s)" == Linux ]]; then
         command -v "$tool" > /dev/null || { echo "skipped, because $tool is not installed"; exit 77; }
     done
 fi
-pids=()
+pids=(); watchers=()
 for k in $(seq 0 $((n - 1))); do
     # (a display number each: two `xvfb-run -a` started together can pick the same one)
     run=(); [[ -n "$linux" ]] && run=(xvfb-run -n $((91 + k)))
@@ -29,9 +31,11 @@ for k in $(seq 0 $((n - 1))); do
         ${run[@]+"${run[@]}"} "$bin" --selftest "$d/selftest.txt" "$d/selftest-demo.lynx" --selftest-group "$k/$n" \
         --selftest-plan tests/selftest-plan.txt > "$d/run.out" 2>&1 &
     pids+=($!)
+    scripts/hung-stacks.sh "${SELFTEST_STACKS_AFTER:-1800}" "$bin" "$d/home" "$d/stacks.txt" & watchers+=($!)
 done
 codes=()
 for p in "${pids[@]}"; do rc=0; wait "$p" || rc=$?; codes+=("$rc"); done
+for p in "${watchers[@]}"; do kill "$p" 2> /dev/null; wait "$p" 2> /dev/null; done
 ok=0
 for k in $(seq 0 $((n - 1))); do
     r="$out/selftest-$k/selftest.txt"

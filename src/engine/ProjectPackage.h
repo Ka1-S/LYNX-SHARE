@@ -30,7 +30,9 @@ juce::StringArray flDataUsed (const Song& song);
 
 // Writes `zip` (replaced only once complete) with "<projectName>.lynx" and its samples beside it, flat (FL's zipped loop
 // package; round 190oq: was a "samples/" folder — opening either kind works, the paths are relative to the project).
-bool exportZip (const Song& song, const juce::String& projectName, const juce::File& zip, Result& result, juce::String& error);
+// (`written`: the bytes so far, about once per megabyte, or -1, on this thread; false stops it, `zip` is then as it was)
+bool exportZip (const Song& song, const juce::String& projectName, const juce::File& zip, Result& result, juce::String& error,
+                const std::function<bool (juce::int64)>& written = {});
 
 // Copies the project's samples into `folder` (names made unique, existing files are never overwritten); `relink`
 // receives original path -> copy (for applyRelocations). FL's "collect project data files".

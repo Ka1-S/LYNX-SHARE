@@ -87,7 +87,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ### 아직 없는 것
 
-- 쉼표는 입력할 수 없습니다. 한 스텝을 건너뛰거나 하나 뒤로 가는 FL Studio의 숫자 키패드 키는 아직 LYNX SHARE에 없습니다. 빈 곳을 두려면 스텝 편집을 끄고, 눈금자를 클릭해 위치를 옮긴 다음 다시 켭니다.
+- 쉼표를 넣으려면 `Numpad *`를 누릅니다. 한 스텝을 건너뜁니다. `Numpad /`는 한 스텝 뒤로 갑니다. FL Studio처럼 둘 다 트랜스포트가 멈춰 있을 때 동작합니다.
 - 노트 길이나 붙임줄을 위한 키가 없습니다. 노트의 길이는 나중에 피아노 롤에서 바꾸세요.
 
 [노트 녹음](/wiki/recording/#recording-notes)도 참고하세요.

@@ -1,14 +1,14 @@
 ---
 source: b39c097382
 ---
-![簡易版面：時間軸上的音軌、起始節拍和鼓機](/assets/img/learn/simple-beat-2.webp)
+![簡易工作流程：時間軸上的音軌、起始節拍和鼓機](/assets/img/learn/simple-beat-2.webp)
 
-選擇 **簡易版面**。它是一個視窗，裡面有時間軸上的音軌、循環、鼓機和快速錄音，和 BandLab、FL Studio Mobile 與 GarageBand 的工作方式一樣。另外兩種版面只需點一下就能用。
+選擇 **簡易工作流程**。它是一個視窗，裡面有時間軸上的音軌、循環、鼓機和快速錄音，和 BandLab、FL Studio Mobile 與 GarageBand 的工作方式一樣。另外兩種版面只需點一下就能用。
 
 ## 最先做的三件事
 
-1. **選擇版面。** 第一次啟動 LYNX SHARE 時，歡迎卡片會問你從哪裡轉過來。點擊 `BandLab、FL Studio Mobile 或 GarageBand`：視窗會切換到簡易版面，鼓音軌上有一段起始節拍。之後，`檢視 › 版面 › 簡單（BandLab）` 可隨時切換到它。
-2. **做一段節拍。** 點擊時間軸下方鼓機的方塊。見[在簡易版面中做一段節拍](/learn/simple-beat/)。
+1. **選擇版面。** 第一次啟動 LYNX SHARE 時，歡迎卡片會問你從哪裡轉過來。點擊 `BandLab、FL Studio Mobile 或 GarageBand`：視窗會切換到簡易工作流程，鼓音軌上有一段起始節拍。之後，`檢視 › 版面 › 簡單（BandLab）` 可隨時切換到它。
+2. **做一段節拍。** 點擊時間軸下方鼓機的方塊。見[在簡易工作流程中做一段節拍](/learn/simple-beat/)。
 3. **新增循環和你的聲音。** `循環素材` 會開啟循環面板：把循環拖到時間軸上。然後在人聲音軌上[錄下你的聲音](/learn/record-voice/)。
 
 ## 哪些相同
@@ -27,7 +27,7 @@ source: b39c097382
 
 ## 對應關係
 
-| 在那些應用程式中 | 在 LYNX SHARE 的簡易版面中 |
+| 在那些應用程式中 | 在 LYNX SHARE 的簡易工作流程中 |
 |---|---|
 | 音軌檢視或混音編輯器 | 時間軸：每個聲音或樂器一條音軌 |
 | 新增音軌 | `+ 新增音軌`：`人聲 / 音訊`、`樂器`、`鼓`、`取樣器`、`吉他 / 貝斯`、`匯入`、`循環素材` |
@@ -48,8 +48,8 @@ source: b39c097382
 ## 你的專案
 
 - **FL Studio Mobile**（`.flm`）：`檔案 › 開啟...` 可以開啟。匯入是部分的：速度、音軌、樣式、音訊片段、鼓組、DW Sampler、Slicer、MiniSynth、Transistor Bass、3x Osc、GMSynth、SuperSaw 和 FLM 的效果器都會帶過來。FLM 的其他樂器用 LYNX SHARE 內建的合成器播放。 `檔案 › 將副本儲存為 FL Studio Mobile 專案 (.flm)...` 會寫回一份給 FL Studio Mobile 使用的副本。
-- **GarageBand**（`.band`，來自 GarageBand 10 或 iOS 版 GarageBand）：`檔案 › 開啟...` 會把它當作簡易版面的音軌開啟，附有區域、速度、調和混音。樂器音軌用 LYNX SHARE 內建的合成器和鼓播放，因為 GarageBand 沒有以其他程式能讀取的形式儲存它們的音色。
-- **BandLab**（`.blx`，由 Cakewalk 或 Sonar 下載的專案）：`檔案 › 開啟...` 會把它當作簡易版面的音軌開啟，附有區域、速度、調、混音、音量和聲像自動化以及常見的效果器。BandLab 的樂器音色和其他效果器會列在匯入報告中。
+- **GarageBand**（`.band`，來自 GarageBand 10 或 iOS 版 GarageBand）：`檔案 › 開啟...` 會把它當作簡易工作流程的音軌開啟，附有區域、速度、調和混音。樂器音軌用 LYNX SHARE 內建的合成器和鼓播放，因為 GarageBand 沒有以其他程式能讀取的形式儲存它們的音色。
+- **BandLab**（`.blx`，由 Cakewalk 或 Sonar 下載的專案）：`檔案 › 開啟...` 會把它當作簡易工作流程的音軌開啟，附有區域、速度、調、混音、音量和聲像自動化以及常見的效果器。BandLab 的樂器音色和其他效果器會列在匯入報告中。
 - **來自任何應用程式的分軌**：把音軌匯出為音訊或 MIDI 檔案，放進同一個資料夾，然後點擊 `+ 新增音軌`，再點擊 `匯入` 旁邊的 `資料夾...`。每個檔案會成為一條從開頭開始的音軌。
 
 `說明 › 上次專案匯入報告` 會列出哪些內容被近似處理或略過。見[檔案格式](/wiki/file-formats/)。
@@ -64,7 +64,7 @@ BandLab 是 BandLab Technologies 的商標。FL Studio Mobile 是 Image-Line Sof
 
 ## 相關頁面
 
-- [簡易版面](/wiki/simple-layout/)
+- [簡易工作流程](/wiki/simple-layout/)
 - [版面](/wiki/layouts/)
 - [錄音](/wiki/recording/)
 - [學習：教學](/learn/)

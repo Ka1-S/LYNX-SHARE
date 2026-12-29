@@ -925,7 +925,10 @@ void VideoLanesView::paint (juce::Graphics& g)
         {
             g.setColour (colour::textSecondary);
             g.setFont (font (type::caption).withHeight (10.0f));
-            juce::String status = vt.clips.empty() ? tr ("empty") : tr ("{0} clips", { juce::String ((int) vt.clips.size()) });
+            // (round 194t, QUEUE-0.1.37 Q62: "1 clip", not "1 clips")
+            juce::String status = vt.clips.empty()       ? tr ("empty")
+                                  : vt.clips.size() == 1 ? tr ("1 clip")
+                                                         : tr ("{0} clips", { juce::String ((int) vt.clips.size()) });
             textcache::drawText (g, status, 8, top + 20, playlist.headerWidth - 16, 14, juce::Justification::centredLeft, true);
         }
     }

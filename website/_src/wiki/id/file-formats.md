@@ -30,7 +30,7 @@ Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu
 | `.mid`, `.midi` | `File › Buka...` membuat proyek baru. `File › Impor › File MIDI...` dan Piano Roll mengimpor ke proyek yang sedang terbuka | `File › Ekspor › File MIDI...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `File › Buka...` | Tidak | Modul tracker (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Instrumennya menjadi channel Sampler dengan sample-nya, lagunya menjadi klip pattern dengan perubahan temponya, dan `Tampilan › Tracker` mengedit not-notnya. Sebagian: efek seperti slide, vibrato dan arpeggio, envelope, serta perubahan volume pada not yang sedang berbunyi dicantumkan di laporan impor |
 | `.wav` | Sebagai sample atau clip audio. Cue point dan region-nya tampil sebagai bendera di clip, dan `Salin marker file ke Playlist` di menu clip menjadikannya marker lagu | `File › Ekspor › File Wave...`, 16 bit, 24 bit, atau 32 bit float | Dither, informasi tempo, marker loop, dan marker Playlist bersifat opsional |
-| `.mp3` | Sebagai sample atau clip audio | `File › Ekspor › File MP3...` | Bitrate konstan |
+| `.mp3` | Sebagai sample atau clip audio | `File › Ekspor › File MP3...` | Bitrate konstan, atau variabel (VBR, kualitas 0 sampai 9) |
 | `.ogg` | Sebagai sample atau clip audio | `File › Ekspor › File OGG...` | |
 | `.flac` | Sebagai sample atau clip audio | `File › Ekspor › File FLAC...`, kompresi 0 sampai 8 | Lossless di setiap level |
 | `.aif`, `.aiff` | Sebagai sample atau clip audio | `File › Ekspor › File AIFF...`, 16 bit atau 24 bit | |
@@ -38,9 +38,12 @@ Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu
 | `.wv` | Sebagai sample | Tidak | Sample WavPack, seperti yang disertakan di paket FL Studio |
 | `.opus`, `.webm`, `.weba`, `.mka` | Sebagai sample atau clip audio | Tidak | Opus (Ogg Opus, juga di dalam `.ogg`) dan audio WebM / Matroska dengan Opus atau Vorbis, dibaca sendiri oleh LYNX SHARE di semua sistem (tanpa ffmpeg). `.webm` atau `.mkv` yang memiliki track video dibuka sebagai video |
 | `.sf2`, `.sf3` | Dimainkan oleh LYNX Soundfont. Preset juga bisa dibuka sebagai program DirectWave: `Buka di DirectWave` atau `Kirim ke DirectWave terpilih` di Browser, atau `Buka program / bank...` milik DirectWave | Tidak | SoundFont. Sebagai program DirectWave, zone, loop, tuning, envelope volume, filter, envelope modulasi, dan vibrato dipetakan ke kontrol DirectWave |
+| `.sfz` | Klik ganda di Browser, drop di Channel Rack, atau `Buka program / bank...` milik DirectWave | Tidak | Instrumen SFZ beserta sample yang disebut file itu (dimainkan LYNX Soundfont) |
 | `.dwp`, `.dwb` | Klik ganda di Browser, drop di Channel Rack, atau `Buka program / bank...` milik DirectWave | Simpan program dan bank DirectWave | Program dan bank DirectWave. Sample dicari di tempat DirectWave mencarinya |
 | `.gig` | Sebagai channel DirectWave | Tidak | Instrumen GigaStudio: layer velocity, round robin, sample release-trigger, keyswitch, loop, tuning, envelope amp, dan sample terkompresi. Filter, LFO, dan crossfade dicantumkan di laporan impor |
 | `.nki` | Sebagai channel DirectWave, atau `Buka program / bank...` milik DirectWave | Tidak | Instrumen Kontakt yang tidak dilindungi (Kontakt 1 sampai 8): zone, loop, tuning, round robin, grup release-trigger dan keyswitch. Instrumen yang memakai skrip membawa sample dan mapping-nya. Library yang dilindungi ditolak dan tidak pernah didekripsi: untuk library itu, muat Kontakt sebagai plugin |
+| `.exs` | Klik ganda di Browser, drop di Channel Rack, atau `Buka program / bank...` milik DirectWave | Tidak | Instrumen EXS24 / Sampler dari Logic |
+| `.dspreset` | Klik ganda di Browser, drop di Channel Rack, atau `Buka program / bank...` milik DirectWave | Tidak | Preset Decent Sampler |
 | `.ncw` | Sebagai sample atau clip audio | Tidak | Sample terkompresi Kontakt |
 | `.fst` | Dari Browser | Tidak | Preset plugin bawaan FL Studio. Hanya untuk plugin yang memiliki engine di LYNX SHARE |
 | `.fsc` | Piano Roll dan Editor event | Piano Roll dan Editor event | File skor dan otomasi FL Studio |

@@ -147,7 +147,8 @@ void dieInSessionWriteForTest (int where) noexcept; // (in the next write of tha
 void dieForTest() noexcept;                     // (the process ends at once, no handler runs)
 // Round 159 (crash reports): facts of the session kept in its file as "info.<key>=value" (e.g. the audio device, set
 // again when it changes) and the third-party plugins it loaded as "plugin=name|vendor|format|version" (each once).
-void setSessionInfo (const std::string& key, const std::string& value) noexcept;
+// `withNextStep` (round 192a): on file with the next step, not by a write of its own.
+void setSessionInfo (const std::string& key, const std::string& value, bool withNextStep = false) noexcept;
 // Round 192a: the computer as it is now (Linux; elsewhere only the time), and what a start can tell from an ended session's
 // "info.life" and "info.closing" ("" without them): core/SessionLife.h
 sessionlife::Facts lifeFacts();

@@ -3327,21 +3327,21 @@ private:
         out.push_back (button ({ 330.0f, cy + 70.0f, 60.0f, 28.0f }, idLink, tr ("Link"), linked,
                                tr ("Link: move both knobs together (keeps their difference)")));
         out.push_back (custom ({ 28.0f, a.getBottom() - 70.0f, 48.0f, 48.0f }, idPower, -1, tr ("Power: switch the effect on or off")));
-        out.push_back (knob ({ 626.0f, a.getBottom() - 92.0f, 72.0f, 86.0f }, P ("Output"), tr ("Trim"), 0, true));
+        out.push_back (knob ({ 626.0f, a.getBottom() - 92.0f, 72.0f, 86.0f }, P ("Output"), tr ("@gain: Trim"), 0, true));
         const auto b = barArea();
         const auto y = b.getCentreY() - 11.0f;
         out.push_back (barValue ({ 8.0f, y, 110.0f, 22.0f }, P ("Dynamic"), tr ("Dynamic")));
         if (dynamicModel())
         {
             out.push_back (barValue ({ 490.0f, y, 110.0f, 22.0f }, P ("Mix"), tr ("Mix")));
-            out.push_back (barValue ({ 604.0f, y, 110.0f, 22.0f }, P ("Output"), tr ("Trim")));
+            out.push_back (barValue ({ 604.0f, y, 110.0f, 22.0f }, P ("Output"), tr ("@gain: Trim")));
             return;
         }
         out.push_back (barValue ({ 122.0f, y, 120.0f, 22.0f }, P ("Exciter freq."), tr ("Mid freq")));
         out.push_back (barValue ({ 246.0f, y, 120.0f, 22.0f }, P ("Character"), tr ("Even / odd")));
         out.push_back (barValue ({ 370.0f, y, 116.0f, 22.0f }, P ("Air freq."), tr ("High freq")));
         out.push_back (barValue ({ 490.0f, y, 110.0f, 22.0f }, P ("Mix"), tr ("Mix")));
-        out.push_back (barValue ({ 604.0f, y, 110.0f, 22.0f }, P ("Output"), tr ("Trim")));
+        out.push_back (barValue ({ 604.0f, y, 110.0f, 22.0f }, P ("Output"), tr ("@gain: Trim")));
     }
 
     void buttonPressed (const Ctl& c, const juce::MouseEvent&) override
@@ -3430,7 +3430,7 @@ private:
         }
         // the trim: a small disc
         const auto trimSlot = juce::Rectangle<float> (612.0f, a.getBottom() - 112.0f, 100.0f, 108.0f);
-        discKnob (g, trimSlot, juce::Rectangle<float> (46.0f, 46.0f).withCentre ({ 662.0f, a.getBottom() - 62.0f }), P ("Output"), tr ("Trim"), false);
+        discKnob (g, trimSlot, juce::Rectangle<float> (46.0f, 46.0f).withCentre ({ 662.0f, a.getBottom() - 62.0f }), P ("Output"), tr ("@gain: Trim"), false);
         // the link: a frosted pill with two chain links, rimmed in the accent while linked
         const auto link = juce::Rectangle<float> (330.0f, cy + 70.0f, 60.0f, 28.0f);
         frostFill (g, link.expanded (2.0f));

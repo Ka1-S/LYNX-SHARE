@@ -31,7 +31,8 @@ juce::StringArray flDataUsed (const Song& song)
     return lines;
 }
 
-bool exportZip (const Song& song, const juce::String& projectName, const juce::File& zip, Result& result, juce::String& error)
+bool exportZip (const Song& song, const juce::String& projectName, const juce::File& zip, Result& result, juce::String& error,
+                const std::function<bool (juce::int64)>& written)
 {
     result = {};
     result.flData = flDataUsed (song);
@@ -42,6 +43,7 @@ bool exportZip (const Song& song, const juce::String& projectName, const juce::F
     Song packed = song;
     std::map<std::string, std::string> relink;
     juce::ZipFile::Builder builder;
+    juce::int64 size = 0; // (round 192b: the samples go in as they are)
 
     for (const auto& [original, inside] : plan)
     {
@@ -52,6 +54,7 @@ bool exportZip (const Song& song, const juce::String& projectName, const juce::F
             continue; // the project keeps the old path (the Missing files dialog can find it later)
         }
         builder.addFile (source, 0, str (inside)); // samples are already compressed audio or barely compress
+        size += source.getSize();
         relink[original] = inside;
         ++result.files;
     }
@@ -64,7 +67,10 @@ bool exportZip (const Song& song, const juce::String& projectName, const juce::F
 
     // (round 190rm: engine/SafeWrite.h: checked before the swap; a full disk left a cut .zip that "saved" before)
     juce::String why;
-    if (! safewrite::writeWith (zip, [&builder] (juce::OutputStream& out) { return builder.writeToStream (out, nullptr); }, why))
+    if (! safewrite::writeWith (zip, [&builder, &written, size] (juce::OutputStream& out) {
+            safewrite::CountedStream counted (out, written, size);
+            return builder.writeToStream (counted, nullptr);
+        }, why, {}, written ? [&written] { return written (-1); } : std::function<bool()>()))
     {
         error = tr ("Not written: {0}. {1} was not changed.", { tr (why), zip.getFileName() });
         return false;

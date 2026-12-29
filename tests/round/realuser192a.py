@@ -140,11 +140,11 @@ def known(xml):
         if f in FILES and (f == 'LV2' and 'lynx' in a['file'] or FILES[f] in a['file']): o[f] = dict(id='%s-%s-%x-%s' % (a['format'], a['name'], h, a['uniqueId']), name=a['name'])
     return o
 
-def mixer(L, k=1): # the Mixer is on the screen (its empty part has one colour; the Playlist has lines there); F9 if it is not. False: it did not come
+def mixer(L, k=1): # the Mixer is on the screen (its empty part, left of where a notice comes up, has one colour; the Playlist has lines there); F9 if it is not. False: it did not come
     def there():
         m = L.main()
         if m is None: return False
-        c = Screen.now.shot((int(m['x'] + 760 * k), int(m['y'] + 640 * k), int(m['x'] + 1300 * k), int(m['y'] + 880 * k))).getcolors(4); return c is not None and len(c) == 1
+        c = Screen.now.shot((int(m['x'] + 760 * k), int(m['y'] + 640 * k), int(m['x'] + 1220 * k), int(m['y'] + 880 * k))).getcolors(4); return c is not None and len(c) == 1
     for i in range(3):
         if until(there, 3, .3): return True
         m = L.main()

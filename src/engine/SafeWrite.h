@@ -65,9 +65,11 @@ inline std::atomic<int> syncsForTest { 0 }; // (round 192b: how many writes wait
 // Writes `target` through `write` (which writes to the stream and returns false on its own failure): temporary file,
 // checks, flush, size check, then the move. False with `error` = the reason; the target is then untouched.
 // (round 192a: `onTemporaryFile` is told that file, for an end of the process in the middle of the write: LaterWriter)
-// (round 192b: `sync` false: the same, but nobody waits for the disk; whole after a crash of LYNX, not promised after a power cut)
+// (round 192b: `wanted` says false when the user has cancelled: nothing more is waited for, and the target stays as it is even when
+// every byte was already written. `sync` false: the same, but nobody waits for the disk; whole after a crash of LYNX, not promised after a
+// power cut. In this order a `false` meant for `sync` is no `wanted`, and a lambda no `sync`: a mix-up does not compile)
 inline bool writeWith (const juce::File& target, const std::function<bool (juce::OutputStream&)>& write, juce::String& error,
-                       const std::function<void (const juce::File&)>& onTemporaryFile = {}, bool sync = true)
+                       const std::function<void (const juce::File&)>& onTemporaryFile = {}, const std::function<bool()>& wanted = {}, bool sync = true)
 {
     if (! target.getParentDirectory().isDirectory() && ! target.getParentDirectory().createDirectory())
     {
@@ -86,6 +88,11 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
             return false;
         }
         const auto ok = write (out);
+        if (wanted && ! wanted())
+        {
+            error = "cancelled";
+            return false;
+        }
         if (sync)
         {
             out.flush();
@@ -101,6 +108,11 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
     if (temp.getFile().getSize() != written)
     {
         error = "the disk is full";
+        return false;
+    }
+    if (wanted && ! wanted()) // (clicked during the last wait for the drive)
+    {
+        error = "cancelled";
         return false;
     }
     if (! temp.overwriteTargetFileWithTemporary())
@@ -122,6 +134,61 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
 #endif
     return true;
 }
+
+// Round 192b: hears how many bytes are written (-1: it is only asked) and says whether to go on
+using Told = std::function<bool (juce::int64)>;
+
+// Round 192b: `out`, and `told` hears about every further megabyte written, on the writer's own thread: a box that shows it is
+// seen to be working (ui/WindowOwner.h, watchProgressWindows). A big sample comes in one call, and what the system takes at once
+// may be long on its way to a slow drive: so it is handed on in pieces, and now and then it waits for the drive: after 4 MB,
+// then after what the drive takes in ten seconds at the speed just seen, 256 MB at most (each wait costs a hard disk some 25 ms:
+// 500 MB took 0.2 s longer with a wait for every 64 MB). Not on a drive without room for the `expected` size: there the sooner the
+// write fails, the sooner LYNX can say so
+class CountedStream final : public juce::OutputStream
+{
+public:
+    CountedStream (juce::OutputStream& out, Told told, juce::int64 expected = 0) : to (out), tell (std::move (told)), size (expected) {}
+    void flush() override { to.flush(); }
+    bool setPosition (juce::int64 pos) override { return to.setPosition (pos); }
+    juce::int64 getPosition() override { return to.getPosition(); }
+    bool write (const void* data, size_t n) override
+    {
+        if (! tell)
+            return to.write (data, n);
+        constexpr size_t piece = 1 << 18;
+        for (size_t at = 0; at < n; at += piece)
+        {
+            if (! to.write (static_cast<const char*> (data) + at, std::min (piece, n - at)))
+                return false;
+            const auto now = to.getPosition();
+            if (now - synced >= step && roomFor (size - now))
+            {
+                const auto from = juce::Time::getMillisecondCounterHiRes();
+                to.flush();
+                if (auto* file = dynamic_cast<juce::FileOutputStream*> (&to); file != nullptr && file->getStatus().failed())
+                    return false; // (a drive that went away gets no more; writeWith says why)
+                const auto perMs = (double) (now - synced) / std::max (0.1, juce::Time::getMillisecondCounterHiRes() - from);
+                step = (juce::int64) std::clamp (perMs * 10000.0, 4.0 * (1 << 20), 256.0 * (1 << 20));
+                synced = now;
+            }
+            if (now - said >= (1 << 20) && ! tell (said = now))
+                return false;
+        }
+        return true;
+    }
+
+private:
+    bool roomFor (juce::int64 rest) const
+    {
+        auto* file = dynamic_cast<juce::FileOutputStream*> (&to);
+        const auto free = file != nullptr && rest > 0 ? file->getFile().getBytesFreeOnVolume() : 0;
+        return free <= 0 || free >= rest; // (0: the system does not say)
+    }
+
+    juce::OutputStream& to;
+    Told tell;
+    juce::int64 size = 0, said = 0, synced = 0, step = 4 << 20;
+};
 
 // writeWith for a writer that takes its stream and deletes it (juce::AudioFormatWriter, the zip builder; rollup 0.1.32
 // step 6): `write` gets `stream` to hand over (release() it once the writer owns it) and must have destroyed that writer
@@ -153,9 +220,10 @@ inline bool writeWithHandedStream (const juce::File& target, const std::function
     }, error);
 }
 
-inline bool writeData (const juce::File& target, const void* data, size_t size, juce::String& error)
+inline bool writeData (const juce::File& target, const void* data, size_t size, juce::String& error, const Told& told = {})
 {
-    return writeWith (target, [data, size] (juce::OutputStream& out) { return size == 0 || out.write (data, size); }, error);
+    return writeWith (target, [data, size, &told] (juce::OutputStream& out) { return size == 0 || CountedStream (out, told, (juce::int64) size).write (data, size); }, error, {},
+                      told ? [&told] { return told (-1); } : std::function<bool()>());
 }
 
 // File::replaceWithText's arguments and bytes (JUCE's defaults: no BOM, "\r\n" line endings; nullptr = as they are)
@@ -410,7 +478,7 @@ private:
                                [this] (const juce::File& temporary) {
                                    const std::lock_guard<std::mutex> guard (mutex);
                                    writing = temporary;
-                               }, job.sync);
+                               }, {}, job.sync);
             }
             lock.lock();
             writing = juce::File();

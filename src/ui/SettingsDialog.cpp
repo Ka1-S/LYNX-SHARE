@@ -208,6 +208,13 @@ public:
         fastDeclick.setButtonText (tr ("Fast declick for cut groups (use faster ramping when cutting notes)"));
         fastDeclick.onClick = [this] { edit ([on = fastDeclick.getToggleState()] (Song& s) { s.fastDeclick = on; }); };
         add (fastDeclick);
+        // round 192f (Q72 / Q73, core/RateOption.h; a LYNX extra, off = FL-exact): the built-ins that FL Studio defines in
+        // samples or at 44.1 kHz sound at every sample rate as at 44.1 kHz
+        sameRates.setButtonText (tr ("Same sound at every sample rate (LYNX)"));
+        sameRates.setTooltip (tr ("Some built-ins sound different at other sample rates: PoiZone's delay rings longer at 96 kHz; Toxic Biohazard, MiniSynth and FL Slayer get quieter at 192 kHz. On: they stay much closer to their sound at lower rates (measured: PoiZone's delay within half a dB of 44.1 kHz; at 192 kHz compared with 48 kHz, MiniSynth within half a dB, Toxic still about 1.6 dB and FL Slayer about 3 dB quieter). Off: as in earlier versions."));
+        sameRates.getProperties().set ("lynxSearchText", "sample rate 96 kHz 192 kHz same sound PoiZone Toxic Biohazard MiniSynth Slayer");
+        sameRates.onClick = [this] { edit ([on = sameRates.getToggleState()] (Song& s) { s.sameSoundAtEveryRate = on; }); };
+        add (sameRates);
         // FL's Options › Project › General › advanced: "Panning law" (round 167j)
         styleLabel (panLawLabel, tr ("Panning law"));
         add (panLawLabel);
@@ -322,6 +329,7 @@ private:
         compFade.setBounds (compRow.removeFromLeft (180));
         truncated.setBounds (area.removeFromTop (26));
         fastDeclick.setBounds (area.removeFromTop (26));
+        sameRates.setBounds (area.removeFromTop (26));
         area.removeFromTop (4);
         auto lawRow = area.removeFromTop (26);
         panLawLabel.setBounds (lawRow.removeFromLeft (150));
@@ -352,6 +360,7 @@ private:
         compFade.setValue (s.compCrossfadeMs, juce::dontSendNotification);
         truncated.setToggleState (s.playTruncatedNotes, juce::dontSendNotification);
         fastDeclick.setToggleState (s.fastDeclick, juce::dontSendNotification);
+        sameRates.setToggleState (s.sameSoundAtEveryRate, juce::dontSendNotification);
         panLaw.setSelectedId (s.panLawDb != 0 ? s.panLawDb + 2 : s.panTriangular ? 2 : 1, juce::dontSendNotification);
         timeMode.setSelectedId (s.timeSignatureMode ? 2 : 1, juce::dontSendNotification);
         showTimeMode (s.timeSignatureMode);
@@ -546,7 +555,7 @@ private:
     juce::Label denominatorLabel, beatHint; // issue #504 (round 190yr)
     juce::ComboBox denominator;
     juce::Slider tempo, beats, swing, pitch;
-    juce::ToggleButton crossfades, crossfadesNew, linkTracks, linkTracksNew, truncated, fastDeclick, swingEighths;
+    juce::ToggleButton crossfades, crossfadesNew, linkTracks, linkTracksNew, truncated, fastDeclick, swingEighths, sameRates;
     juce::Label compFadeLabel;
     juce::Slider compFade;
     juce::ComboBox panLaw, timeMode;

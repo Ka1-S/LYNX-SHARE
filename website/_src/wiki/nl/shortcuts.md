@@ -34,7 +34,7 @@ LYNX SHARE laat de toetsen van macOS, GNOME en KDE Plasma aan het systeem. Waar 
 | `Space` | Afspelen, of stoppen en teruggaan naar waar het afspelen begon |
 | `Ctrl+Space` | Afspelen of pauzeren |
 | `Shift+Space` | Afspelen, of stoppen aan het begin van de song of het pattern |
-| `L` | Wisselen tussen de Pattern-modus en de Song-modus |
+| `L`, `Ctrl+L` | Wisselen tussen de Pattern-modus en de Song-modus (Ctrl+L zoals in FL Studio; het Channel Rack, de Piano Roll en de Mixer gebruiken Ctrl+L voor hun eigen opdracht) |
 | `R` | Opname aan of uit |
 | `Shift+R` | Nu audio opnemen: armt de geselecteerde insert en neemt op |
 | `Ctrl+M` | Metronoom aan of uit |
@@ -152,7 +152,7 @@ Deze toetsen werken alleen in de Clipstart-lay-out.
 | `Shift+Up` / `Shift+Down` | De selectie een halve toon verplaatsen |
 | `Ctrl+Up` / `Ctrl+Down` | De selectie een octaaf verplaatsen |
 | `Shift+Left` / `Shift+Right` | De selectie één rasterstap verplaatsen |
-| `Up` / `Down` / `Left` / `Right` | De weergave scrollen. Met de LYNX-extra `Pijltjestoetsen verplaatsen de selectie zonder Shift (LYNX)`, en in de Clip-launch- en Simple-indeling, verplaatsen ze de selectie |
+| `Up` / `Down` / `Left` / `Right` | De weergave scrollen. Met de LYNX-extra `Pijltjestoetsen verplaatsen de selectie zonder Shift (LYNX)`, en in de Clipstart-lay-out en de Eenvoudige lay-out, verplaatsen ze de selectie |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | De noten binnen de maat roteren |
 | `Backspace` | Snap uit of aan |
 | `Ctrl+Q` | Snel kwantiseren (begin en lengte). `⌥⌘Q` op macOS |

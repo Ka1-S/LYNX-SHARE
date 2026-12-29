@@ -151,6 +151,7 @@ inline constexpr std::string_view onSince0135[] = {
     "plugins.formatInTitle", // issue #522 (round 190zs): "[VST3]" in plugin windows' titles, visual only; "FL-exact" turns it off
     "rack.stepPreview", // issue #536 (round 191k-B): a step turned on plays its channel once; "FL-exact" turns it off
     "plugins.popOutButton", // round 191u (d2): a button on docked plugin windows, visual only; "FL-exact" turns it off
+    "plugins.drawnSizes",   // round 192c: a drawn instrument window comes back at its size; "FL-exact" turns it off (FL keeps the place alone)
     "toolbar.searchField",  // round 191u (a1): the palette's field, visual only
     "menus.lynxCategory",   // round 191u (b1): one more group at the top of the plugin menus, visual only
     "startPage.suggestions", // round 191u (b1): the start page's "Did you know" strip, visual only
@@ -161,6 +162,7 @@ inline constexpr std::string_view onSince0135[] = {
 // On by default since 0.1.36 (round 192e): visual only, drawn only where an audio clip shows its samples
 inline constexpr std::string_view onSince0136[] = {
     "playlist.softMiddleLine", // issue #277; FL-exact turns it off
+    "playlist.patternRenamesTrack", // issues #563 / #557 (round 194t, the owner's decision): a track's default name follows its one pattern's
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

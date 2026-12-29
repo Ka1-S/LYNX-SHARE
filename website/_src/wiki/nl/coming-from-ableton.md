@@ -2,7 +2,7 @@
 source: 619d0ae31a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-![De Clip-launch-indeling: een clipraster met scenes naast de Playlist](/assets/img/cliplaunch.webp)
+![De Clipstart-lay-out: een clipraster met scenes naast de Playlist](/assets/img/cliplaunch.webp)
 
 LYNX SHARE start in de Pattern-lay-out: een Channel Rack, patterns en een Playlist. De Clipstart-lay-out is optioneel en voegt naast de Playlist een clipraster met scenes toe. LYNX SHARE leest en schrijft `.als`-sets. Het is niet gelieerd aan Ableton.
 
@@ -59,7 +59,7 @@ Een slot bevat een patternclip of een audioclip.
 
 Follow actions lopen af na een aantal maten of doorgangen van de clip. De acties zijn `Geen actie`, `Stop`, `Opnieuw afspelen`, `Vorige`, `Volgende`, `Eerste`, `Laatste`, `Willekeurig` en `Overig`. Een schakelaar zet follow actions voor het hele raster aan of uit.
 
-Selecteer meerdere clips en kies `Vervolgactieketen maken` in hun menu (`Ctrl+Shift+Enter`), zoals in Live: elke clip speelt één keer en gaat door naar de volgende, en de laatste springt terug naar de eerste. Audio die in het raster of de Playlist van de Clipstart-lay-out wordt neergezet, wordt gewarpt naar het tempo van het project (`Audio die in de Clip-launch-indeling wordt gesleept volgt het tempo` bij de LYNX-extra's).
+Selecteer meerdere clips en kies `Vervolgactieketen maken` in hun menu (`Ctrl+Shift+Enter`), zoals in Live: elke clip speelt één keer en gaat door naar de volgende, en de laatste springt terug naar de eerste. Audio die in het raster of de Playlist van de Clipstart-lay-out wordt neergezet, wordt gewarpt naar het tempo van het project (`Audio die in de Clipstart-lay-out wordt gesleept volgt het tempo` bij de LYNX-extra's).
 
 ## Wat uit een .als wordt geïmporteerd
 

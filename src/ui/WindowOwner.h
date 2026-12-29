@@ -54,6 +54,35 @@ struct DockedSizing
     virtual ~DockedSizing() = default;
     virtual juce::ComponentBoundsConstrainer* dockedLimits() = 0; // nullptr: a fixed size
 };
+// Round 192c: a window whose page has a fixed proportion (a channel's). Where it has to be smaller than it
+// is, on a small screen or in a small workspace, it takes the page's proportion: one side made smaller alone left a strip
+// of the window empty beside the page.
+struct KeepsProportion
+{
+    virtual ~KeepsProportion() = default;
+    struct Page
+    {
+        int width = 0, height = 0, fixedHeight = 0; // (fixedHeight: bars of the content that do not scale)
+        bool always = false; // the user cannot give the window another proportion either
+        double least = 0.0, most = 0.0; // the page's smallest and largest scale (0: none of its own)
+        juce::String kind {}; // what the page belongs to (a channel's instrument): a kept size is for that alone
+    };
+    virtual Page proportionPage() const = 0;
+};
+// The size of `window` (now `size`, its own title bar and border in it) within `room`; a window without a page of a
+// fixed proportion: each side on its own. No change where it fits; with `kept` (a size remembered from an earlier time, which
+// may be another effect's in the slot) one that fits takes the proportion too when the window has no other (Page::always),
+// and none is smaller than the window may be.
+juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juce::Point<int> room, bool kept = false);
+// The size that was asked for, by the user or by the page, before `window` was fitted to its screen or its page's proportion;
+// its size now when nothing was fitted, or when it has got another size since. This one is remembered, and every fit begins
+// with it: a fitted size that was fitted again made the windows of a slot smaller with each effect put there.
+juce::Point<int> wantedSize (const juce::Component& window);
+void noteFitted (juce::Component& window, juce::Point<int> wanted, juce::Point<int> fitted); // (before the window gets that size)
+// (tests: off = as 0.1.35.1 and round 192c's first repair, each side on its own and the edge's drag without the system's
+// title bar, for a red beside the green)
+void setKeepsProportionForTest (bool on);
+bool keepsProportionNow() noexcept;
 // Where `window` (now at `r`) goes inside `area` (the same coordinates); no change when it fits.
 juce::Rectangle<int> dockedFit (juce::Component& window, juce::Rectangle<int> r, juce::Rectangle<int> area);
 // A docked window (a native child of the workspace, or drawn by the main window) fitted now; false when it is not docked
@@ -116,10 +145,16 @@ void putWindowsBack (const std::vector<juce::Component::SafePointer<juce::Compon
 // thread once they have ended (at once when none runs). For a quit, its questions already answered. One that has not ended after a
 // minute: LYNX ends without it (ProgressEnd::end).
 void stopProgressWindowsThen (std::function<void()> then, double waitedMs = 0.0, double lookedMs = 0.0); // (the last two: its own next look)
+// Message thread: a file the user asked for is being written behind its box (a zipped loop package, a DAWproject file). A quit waits until it is whole,
+// however long that takes, as long as something moves there; the box stays in sight, and its Cancel goes on working
+bool writesAFile();
+// A message about work that ended badly behind its box: a quit that waits for that work also waits until this has been read
+void sayWhatFailed (const juce::String& title, const juce::String& text, juce::Component* parent = nullptr);
 
 // Round 192b: what a progress box does when its thread does not stop, a plugin that never comes back from its block mostly. The
 // thread is never killed and never left running beside the user's work: after 30 s the box names the plugin and offers "Keep
-// waiting" and "Save a copy and quit". When no plugin is to blame, the offer comes after two minutes. Both functions are Main.cpp's; `plugin` may be empty.
+// waiting" and "Save a copy and quit". An export that can name no plugin offers the same after 30 s; other work (packing files, scanning
+// plugins) may only be slow: there the offer comes after two minutes, or once its bar and text have stood still for 30 s. Both functions are Main.cpp's; `plugin` may be empty.
 struct ProgressEnd
 {
     std::function<bool (juce::String& error, const juce::String& plugin)> saveCopy; // the project, offered by the next start
@@ -128,6 +163,7 @@ struct ProgressEnd
     std::function<void()> away, back;
 };
 void watchProgressWindows (ProgressEnd how);
+void progressBoxWaitsForTest (int askMs, int withoutNameMs); // (30000 and 120000)
 // Round 192b: a save that failed while such a box is up: the box says why, as a line of its own. A message window of its own blocked the
 // box and ended up behind it: its buttons did nothing. `later` runs once no box is up any more (the message, as at any other time).
 // False: no box is up, nothing was done. An empty text: the project is saved after all, the line goes.

@@ -10551,5 +10551,39 @@
 "Bu menüleri almak için bir düğüme, bir pine veya bir kabloya sağ tıklayın.",
 "Ek ses çıkışları başka mixer insert'lerine gidebilir."
 ]
+},
+"fx-surround-panner": {
+"source": "b518b7f181",
+"intro": "Surround Panner bir kaynağı dinleyicinin çevresine, 5.1 veya 7.1 düzeninin kulak hizasındaki halkasına yerleştirir. Girişinin mono toplamını alır ve her kanal için bir sinyal gönderir: Master'ın kanallarına (Master'ın çıkış menüsü › Master kanalları (LYNX) 5.1 veya daha fazlası) ya da Surround yatağı (LYNX) ile yapılmış bir bed insert dizisine. Kaynak bundan sonra yalnızca bu sinyallerle duyulur. Gönderemediğinde, örneğin stereo bir Master'da, sinyalleri kendi çıkışında stereoya indirir; böylece panlamaya devam eder.",
+"controls": [
+[
+"Azimut",
+"Sesin çevrenizde durduğu yer: 0° ön, -90° sol, +90° sağ, 180° arka. Soldaki radar konumu gösterir."
+],
+[
+"Yayılım",
+"Sesi halkadaki tüm hoparlörlere yayar; %100'de hepsi aynı çalar."
+],
+[
+"5.1 / 7.1",
+"Panner'ın beslediği hoparlörler. Master'ın en az bu kadar kanalı olmalıdır."
+],
+[
+"Şuraya gönder",
+"Master, 1. sinyali Master'ın 1. kanalına, 2. sinyali 2. kanalına gönderir, vb. Insert N, sinyalleri N. insert'e ve sonrakilere, kanal başına bir tane, efektlerinden ve fader'larından önce gönderir."
+],
+[
+"LFE",
+"Sesin ne kadarının LFE (subwoofer) kanalına da gittiği."
+],
+[
+"Seviye",
+"Her sinyalin seviyesi, -24 dB ile +12 dB arası."
+]
+],
+"tips": [
+"Bir bed için bir insert'in menüsü › Surround yatağı (LYNX) kullanın, sonra Şuraya gönder ayarını bed'in ilk insert'ine ayarlayın.",
+"Kazançlar bir ses bloğundan diğerine kayarak değişir; bu yüzden Azimut otomasyonu sesi tıklama olmadan döndürür."
+]
 }
 }

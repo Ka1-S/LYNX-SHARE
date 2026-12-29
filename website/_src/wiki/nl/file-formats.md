@@ -30,7 +30,7 @@ Een project dat uit het formaat van een ander programma is geopend, is een impor
 | `.mid`, `.midi` | `Bestand › Openen...` maakt een nieuw project. `Bestand › Importeren › MIDI-bestand...` en de Piano Roll importeren in het huidige | `Bestand › Exporteren › MIDI-bestand...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `Bestand › Openen...` | Nee | Trackermodules (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). De instrumenten worden Sampler-kanalen met hun samples, het nummer wordt patternclips met zijn tempowisselingen, en `Beeld › Tracker` bewerkt de noten. Gedeeltelijk: effecten zoals slides, vibrato en arpeggio's, envelopes en volumewijzigingen op een klinkende noot staan in het importrapport |
 | `.wav` | Als sample of audioclip. De cuepunten en regio's verschijnen als vlaggetjes op de clip, en `Markers van het bestand naar de Playlist kopiëren` in het clipmenu maakt er songmarkeringen van | `Bestand › Exporteren › Wave-bestand...`, 16-bit, 24-bit of 32-bit float | Optioneel dither, tempo-informatie, loopmarkeringen en Playlistmarkeringen |
-| `.mp3` | Als sample of audioclip | `Bestand › Exporteren › MP3-bestand...` | Constante bitrate |
+| `.mp3` | Als sample of audioclip | `Bestand › Exporteren › MP3-bestand...` | Constante bitrate, of variabele (VBR, kwaliteit 0 tot 9) |
 | `.ogg` | Als sample of audioclip | `Bestand › Exporteren › OGG-bestand...` | |
 | `.flac` | Als sample of audioclip | `Bestand › Exporteren › FLAC-bestand...`, compressie 0 tot 8 | Verliesvrij op elk niveau |
 | `.aif`, `.aiff` | Als sample of audioclip | `Bestand › Exporteren › AIFF-bestand...`, 16-bit of 24-bit | |
@@ -38,9 +38,12 @@ Een project dat uit het formaat van een ander programma is geopend, is een impor
 | `.wv` | Als sample | Nee | WavPack-samples, zoals meegeleverd in de packs van FL Studio |
 | `.opus`, `.webm`, `.weba`, `.mka` | Als sample of audioclip | Nee | Opus (Ogg Opus, ook in `.ogg`) en WebM- / Matroska-audio met Opus of Vorbis, door LYNX SHARE zelf gelezen op elk systeem (geen ffmpeg). Een `.webm` of `.mkv` met een videotrack opent in plaats daarvan als video |
 | `.sf2`, `.sf3` | Gespeeld door LYNX Soundfont. Een preset opent ook als DirectWave-programma: `Openen in DirectWave` of `Naar de geselecteerde DirectWave sturen` in de Browser, of `Programma / bank openen...` van DirectWave | Nee | SoundFonts. Als DirectWave-programma komen de zones, loops, stemming, de volume-envelope, het filter, de modulatie-envelope en het vibrato op de regelaars van DirectWave |
+| `.sfz` | Dubbelklik in de Browser, een drop op het Channel Rack, of `Programma / bank openen...` van DirectWave | Nee | SFZ-instrumenten met de samples die het bestand noemt (gespeeld door LYNX Soundfont) |
 | `.dwp`, `.dwb` | Dubbelklik in de Browser, een drop op het Channel Rack, of `Programma / bank openen...` van DirectWave | Opslaan van programma's en banken van DirectWave | Programma's en banken van DirectWave. De samples worden gezocht waar DirectWave ze zoekt |
 | `.gig` | Als DirectWave-kanaal | Nee | GigaStudio-instrumenten: velocitylagen, round robin, release-trigger-samples, keyswitches, loops, stemming, de amp-envelope en gecomprimeerde samples. Filters, LFO's en crossfades staan in het importrapport |
 | `.nki` | Als DirectWave-kanaal, of `Programma / bank openen...` van DirectWave | Nee | Onbeschermde Kontakt-instrumenten (Kontakt 1 tot en met 8): zones, loops, stemming, round robin, release-trigger- en keyswitch-groepen. Een instrument met scripts brengt zijn samples en mapping mee. Beschermde libraries worden geweigerd en nooit ontsleuteld: laad daarvoor Kontakt als plugin |
+| `.exs` | Dubbelklik in de Browser, een drop op het Channel Rack, of `Programma / bank openen...` van DirectWave | Nee | EXS24- / Sampler-instrumenten van Logic |
+| `.dspreset` | Dubbelklik in de Browser, een drop op het Channel Rack, of `Programma / bank openen...` van DirectWave | Nee | Decent Sampler-presets |
 | `.ncw` | Als sample of audioclip | Nee | De gecomprimeerde samples van Kontakt |
 | `.fst` | Vanuit de Browser | Nee | Preset van een native plugin van FL Studio. Alleen voor de plugins waarvoor LYNX SHARE een engine heeft |
 | `.fsc` | Piano Roll en Event-editor | Piano Roll en Event-editor | Score- en automatiseringsbestand van FL Studio |

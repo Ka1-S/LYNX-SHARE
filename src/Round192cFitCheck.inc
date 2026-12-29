@@ -1,0 +1,501 @@
+    // Round 192c: a window whose page has a fixed proportion, made smaller to fit the screen or by its edge, has the page's
+    // proportion: no strip of it empty beside the page. Each case is run twice, with the law before the repair
+    // (setKeepsProportionForTest (false)): red, and with it: green. --round192cfittest <report> [<folder>: pictures of the
+    // windows, before and after, and every instrument's tabs]; --selftest runs it without the folder.
+    juce::String round192cFitCheck (juce::String& log, const juce::File& folder = {})
+    {
+#if ! (JUCE_LINUX || JUCE_WINDOWS)
+        juce::ignoreUnused (folder);
+        log << "skipped on this platform (the check pumps the message queue)\n";
+        return "OK";
+#else
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        juce::String result = "OK";
+        const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+            log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? "  [" + detail + "]" : juce::String()) << "\n";
+            if (! ok && result == "OK")
+                result = "ERROR " + what + " " + detail;
+        };
+        const auto text = [] (juce::Rectangle<int> r) { return juce::String (r.getWidth()) + " x " + juce::String (r.getHeight()) + " at " + juce::String (r.getX()) + ", " + juce::String (r.getY()); };
+        // a taskbar at the lower edge, as Windows and macOS report one (LYNX_FIT_TASKBAR=<height>). JUCE on Linux says that the whole
+        // screen is free whatever panel is on it, so there it's cut from the screen by hand; the last check says that it was there
+        auto& screens = const_cast<juce::Displays&> (juce::Desktop::getInstance().getDisplays()).displays;
+        const auto screensBefore = screens;
+        const auto taskbar = juce::SystemStats::getEnvironmentVariable ("LYNX_FIT_TASKBAR", "0").getIntValue();
+        for (auto& d : screens)
+            d.userArea = d.userArea.withBottom (juce::jmin (d.userArea.getBottom(), d.totalArea.getBottom() - taskbar));
+        const auto barsSeen = [&screens] {
+            juce::StringArray list;
+            for (const auto& d : screens)
+                list.add (d.totalArea.toString() + ", free " + d.userArea.toString());
+            return list.joinIntoString (" | ");
+        };
+        log << "     screens: " << barsSeen() << "\n";
+        const auto motionBefore = std::exchange (ui::motion::enabled(), false);
+        auto* const dockBefore = dynamic_cast<Workspace*> (editorDockArea());
+        const auto detachedBefore = editorsDetachedNow();
+        const auto placesBefore = windowplaces::all();
+        setEditorDock (nullptr);
+        closeChannelSettings();
+
+        // the window on the desktop with a page of LYNX's own
+        const auto shown = []() -> juce::DocumentWindow* {
+            for (int i = juce::Desktop::getInstance().getNumComponents(); --i >= 0;)
+                if (auto* w = dynamic_cast<juce::DocumentWindow*> (juce::Desktop::getInstance().getComponent (i)); w != nullptr && w->isVisible() && dynamic_cast<KeepsProportion*> (w) != nullptr)
+                    return w;
+            return nullptr;
+        };
+        const auto frameOf = [] (juce::Component& w) {
+            if (auto* peer = w.isOnDesktop() ? w.getPeer() : nullptr)
+                if (const auto size = peer->getFrameSizeIfPresent())
+                    return static_cast<const juce::BorderSize<int>&> (*size);
+            return juce::BorderSize<int>();
+        };
+        const auto roomOf = [&frameOf] (juce::Component& w) -> juce::Point<int> {
+            const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (w.getBounds());
+            const auto frame = frameOf (w);
+            return display == nullptr ? juce::Point<int>() : juce::Point<int> (display->userArea.getWidth() - frame.getLeftAndRight(), display->userArea.getHeight() - frame.getTopAndBottom());
+        };
+        // what is empty beside the page: to its right, below it
+        const auto strip = [] (juce::DocumentWindow& w) -> juce::Point<int> {
+            auto* content = w.getContentComponent();
+            auto* page = content != nullptr ? content->getChildComponent (0) : nullptr;
+            if (page == nullptr)
+                return { 9999, 9999 };
+            const auto r = content->getLocalArea (page, page->getLocalBounds());
+            return { content->getWidth() - r.getRight(), content->getHeight() - r.getBottom() };
+        };
+        const auto fault = [&] (juce::DocumentWindow* w) -> juce::String {
+            if (w == nullptr)
+                return "no window";
+            const auto room = roomOf (*w);
+            const auto empty = strip (*w);
+            if (w->getWidth() > room.x || w->getHeight() > room.y)
+                return text (w->getBounds()) + ", larger than " + room.toString();
+            if (taskbar > 0)
+                if (const auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (w->getBounds()); d != nullptr && frameOf (*w).addedTo (w->getBounds()).getBottom() > d->userArea.getBottom())
+                    return text (w->getBounds()) + ", under the taskbar, free " + d->userArea.toString();
+            if (empty.x > 2 || empty.y > 2 || empty.x < -2 || empty.y < -2)
+                return text (w->getBounds()) + ", empty " + empty.toString();
+            return {};
+        };
+        const auto snap = [&folder] (juce::DocumentWindow* w, const juce::String& name) {
+            if (folder == juce::File() || w == nullptr)
+                return;
+            folder.createDirectory();
+            const auto file = folder.getChildFile (name + ".png");
+            file.deleteFile();
+            juce::FileOutputStream out (file);
+            if (out.openedOk())
+                juce::PNGImageFormat().writeImageToStream (w->createComponentSnapshot (w->getLocalBounds(), true, 1.0f), out);
+        };
+        std::uint64_t fresh = 0x192c100000ull;
+        const auto songOf = [] (const ChannelDef& channel, int scale, std::uint64_t uid) {
+            Song song;
+            song.mixer = Song::defaultMixer (2);
+            song.channels.push_back (channel);
+            song.channels[0].uid = uid;
+            song.channels[0].editorScale = scale;
+            song.patterns.emplace_back();
+            return song;
+        };
+        const auto channelOf = [this] (InstrumentKind kind) {
+            if (const auto made = natives::makeChannel (kind, flStudioAccess()))
+                return *made;
+            ChannelDef c;
+            c.instrument = kind;
+            return c;
+        };
+
+        const std::pair<InstrumentKind, const char*> kinds[] { { InstrumentKind::sytrus, "Sytrus" }, { InstrumentKind::sampler, "Sampler" }, { InstrumentKind::sawer, "Sawer" },
+                                                             { InstrumentKind::toxic, "Toxic Biohazard" } };
+        // 1. larger than the screen: at 400 % a wide page and tall ones everywhere, at the default size on a small screen
+        {
+            juce::StringArray before, after, missing;
+            for (const auto& [kind, name] : kinds)
+                for (const auto scale : { 0, 400 })
+                    for (const auto on : { false, true })
+                    {
+                        setKeepsProportionForTest (on);
+                        AudioEngine engine (false);
+                        engine.setSong (songOf (channelOf (kind), scale, ++fresh));
+                        engine.dispatchPendingMessages();
+                        openChannelSettings (engine, 0);
+                        Xm190Kit::settle (60);
+                        auto* w = shown();
+                        const juce::String which (juce::String (name) + (scale == 0 ? "" : " at 400 %"));
+                        const auto f = fault (w);
+                        log << "     " << which << (on ? ", now: " : ", before: ") << (w != nullptr ? text (w->getBounds()) + ", room " + roomOf (*w).toString() + ", empty " + strip (*w).toString() : juce::String ("no window")) << "\n";
+                        if (f.isNotEmpty())
+                            (on ? after : before).add (which + ": " + f);
+                        else if (! on && scale == 400)
+                            missing.add (which);
+                        snap (w, "size-" + juce::String (name).replace (" ", "-") + "-" + juce::String (scale == 0 ? "default" : "400") + (on ? "-after" : "-before"));
+                        closeChannelSettings();
+                    }
+            check ("larger than the screen: red without the repair", before.size() >= 3, before.joinIntoString ("; ") + (missing.isEmpty() ? juce::String() : "; right as it was: " + missing.joinIntoString (", ")));
+            check ("larger than the screen: it fits, nothing empty beside the page", after.isEmpty(), after.joinIntoString ("; "));
+        }
+
+        // 2. made smaller by its edge, with the system's title bar; what was drawn is there again
+        {
+            juce::StringArray before, after, moved;
+            auto bar = 0;
+            for (const auto& [kind, name] : kinds)
+                for (const auto on : { false, true })
+                {
+                    setKeepsProportionForTest (on);
+                    AudioEngine engine (false);
+                    engine.setSong (songOf (channelOf (kind), 80, ++fresh));
+                    engine.dispatchPendingMessages();
+                    openChannelSettings (engine, 0);
+                    Xm190Kit::settle (120);
+                    auto* w = shown();
+                    if (w == nullptr || w->getConstrainer() == nullptr)
+                    {
+                        after.add (juce::String (name) + ": no window");
+                        continue;
+                    }
+                    bar = juce::jmax (bar, frameOf (*w).getTop());
+                    for (const auto right : { true, false })
+                    {
+                        const auto now = w->getBounds();
+                        const auto wanted = right ? now.withWidth (now.getWidth() - 60) : now.withHeight (now.getHeight() - 40);
+                        w->getConstrainer()->resizeStart();
+                        w->getConstrainer()->setBoundsForComponent (w, wanted, false, false, ! right, right);
+                        w->getConstrainer()->resizeEnd();
+                        Xm190Kit::settle (30);
+                        log << "     " << name << (right ? ", right edge" : ", bottom edge") << (on ? ", now: " : ", before: ") << text (now) << " -> " << text (w->getBounds()) << ", empty " << strip (*w).toString()
+                            << ", title bar " << frameOf (*w).getTop() << "\n";
+                        if (const auto f = fault (w); f.isNotEmpty())
+                            (on ? after : before).add (juce::String (name) + (right ? ", right edge: " : ", bottom edge: ") + f);
+                        if (on && std::abs (right ? w->getWidth() - wanted.getWidth() : w->getHeight() - wanted.getHeight()) > 2)
+                            after.add (juce::String (name) + ": the edge is not where it was drawn, " + text (w->getBounds()) + " for " + text (wanted));
+                    }
+                    snap (w, "edge-" + juce::String (name).replace (" ", "-") + (on ? "-after" : "-before"));
+                    // closed and opened again six times: neither its size nor its place creeps
+                    std::vector<juce::Rectangle<int>> seen;
+                    const auto drawn = w->getBounds();
+                    for (int k = 0; on && k < 6; ++k)
+                    {
+                        closeChannelSettings();
+                        Xm190Kit::settle (20);
+                        openChannelSettings (engine, 0);
+                        Xm190Kit::settle (120);
+                        if (auto* again = shown())
+                            seen.push_back (again->getBounds());
+                    }
+                    if (on)
+                    {
+                        juce::String places;
+                        for (const auto& r : seen)
+                            places << text (r) << " | ";
+                        log << "     " << name << ", drawn " << text (drawn) << ", opened again: " << places << "\n";
+                        if (seen.size() != 6 || std::abs (seen.front().getWidth() - drawn.getWidth()) > juce::jmax (3, drawn.getWidth() / 100) || std::abs (seen.front().getHeight() - drawn.getHeight()) > juce::jmax (3, drawn.getHeight() / 100)
+                            || std::any_of (seen.begin(), seen.end(), [&seen] (const auto& r) { return r != seen.front(); }))
+                            moved.add (juce::String (name) + ": drawn " + text (drawn) + ", then " + places);
+                    }
+                    closeChannelSettings();
+                }
+            if (bar >= 10) // (a screen without a window manager has no title bars to count)
+                check ("made smaller by its edge: red without the repair", ! before.isEmpty(), before.joinIntoString ("; "));
+            else
+                log << "     no title bar of the system's on this screen: nothing to count in an edge's drag\n";
+            check ("made smaller by its edge: the page's proportion, the system's title bar counted", after.isEmpty(), after.joinIntoString ("; "));
+            check ("opened again six times: the size and the place stay", moved.isEmpty(), moved.joinIntoString ("; "));
+        }
+
+        // 3. docked and a window of its own in turn: each kind keeps its size and place, none grows or creeps by a title bar
+        setKeepsProportionForTest (true);
+        if (nativechild::dockingEnabled())
+        {
+            juce::DocumentWindow standIn ("LYNX (window fit check)", juce::Colours::black, 0, true);
+            juce::Component room;
+            auto desk = std::make_unique<Workspace>();
+            room.addAndMakeVisible (*desk);
+            standIn.setUsingNativeTitleBar (true);
+            standIn.setContentNonOwned (&room, false);
+            standIn.setBounds (20, 40, 960, 660);
+            standIn.setVisible (true);
+            desk->setBounds (0, 0, 960, 660);
+            setEditorDock (desk.get());
+            Xm190Kit::settle (250); // (the window manager has framed it: the workspace's place on the screen is the last one)
+            AudioEngine engine (false);
+            engine.setSong (songOf (channelOf (InstrumentKind::sawer), 80, ++fresh));
+            engine.dispatchPendingMessages();
+            std::vector<juce::Rectangle<int>> docked, own;
+            for (int k = 0; k < 6; ++k)
+                for (const auto detached : { false, true })
+                {
+                    setEditorsDetached (detached);
+                    openChannelSettings (engine, 0);
+                    Xm190Kit::settle (120);
+                    juce::DocumentWindow* w = nullptr;
+                    if (! detached)
+                    {
+                        const auto all = dockedEditorWindows();
+                        w = all.empty() ? nullptr : all.back();
+                    }
+                    else
+                        w = shown();
+                    if (w != nullptr)
+                        (detached ? own : docked).push_back (detached ? w->getBounds() : nativechild::boundsIn (*w, *desk));
+                    closeChannelSettings();
+                    Xm190Kit::settle (20);
+                }
+            juce::String places;
+            places << "workspace at " << text (desk->getScreenBounds()) << "; ";
+            for (const auto* list : { &docked, &own })
+            {
+                places << (list == &docked ? "docked: " : "; its own window: ");
+                for (const auto& r : *list)
+                    places << text (r) << " | ";
+            }
+            const auto same = [] (const std::vector<juce::Rectangle<int>>& list) { return list.size() == 6 && std::all_of (list.begin(), list.end(), [&list] (const auto& r) { return r == list.front(); }); };
+            check ("docked and undocked six times: the size and the place stay", same (docked) && same (own), places);
+            check ("... and docking wrote no other size into the project", engine.getSong().channels[0].editorScale == 80, juce::String (engine.getSong().channels[0].editorScale));
+            setEditorDock (nullptr);
+            standIn.setVisible (false);
+            standIn.clearContentComponent();
+            desk = nullptr;
+            Xm190Kit::settle (40);
+        }
+        else
+            log << "     NOT RUN: docked and undocked in turn (docking is off here; LYNX_DOCKED_PLUGINS=1 turns it on)\n";
+
+        // 4. a small screen in between
+        const auto withArea = [&screens] (juce::Rectangle<int> area, const std::function<void()>& run) {
+            const auto before = screens;
+            for (auto& d : screens)
+                d.userArea = area.getIntersection (d.totalArea);
+            run();
+            screens = before;
+        };
+        {
+            AudioEngine engine (false);
+            engine.setSong (songOf (channelOf (InstrumentKind::sawer), 0, ++fresh));
+            engine.dispatchPendingMessages();
+            const auto size = [&]() -> juce::Point<int> {
+                openChannelSettings (engine, 0);
+                Xm190Kit::settle (60);
+                auto* w = shown();
+                const auto r = w != nullptr ? juce::Point<int> (w->getWidth(), w->getHeight()) : juce::Point<int>();
+                closeChannelSettings();
+                Xm190Kit::settle (10);
+                return r;
+            };
+            juce::Point<int> small;
+            const auto first = size();
+            withArea ({ 0, 0, 640, 400 }, [&] { small = size(); });
+            const auto back = size();
+            check ("a small screen in between, an instrument: the old size again", small.x > 0 && small.x < first.x && small.y < first.y && back == first && engine.getSong().channels[0].editorScale == 0,
+                   first.toString() + "; " + small.toString() + "; " + back.toString());
+        }
+
+        // 4a. a window that was fitted to a small screen, made larger by hand: that size stays, also closed and opened again. Drawn past
+        // the screen's edge it stays while it is open; opened again it fits the screen, and a larger screen gives the drawn size
+        {
+            juce::StringArray bad, seen;
+            for (const auto& [kind, name] : kinds)
+            {
+                AudioEngine engine (false);
+                engine.setSong (songOf (channelOf (kind), 0, ++fresh));
+                engine.dispatchPendingMessages();
+                const auto open = [&]() -> juce::DocumentWindow* {
+                    openChannelSettings (engine, 0);
+                    Xm190Kit::settle (120);
+                    return shown();
+                };
+                const auto draw = [] (juce::DocumentWindow& w, int width) {
+                    w.getConstrainer()->resizeStart();
+                    w.getConstrainer()->setBoundsForComponent (&w, w.getBounds().withWidth (width), false, false, false, true);
+                    w.getConstrainer()->resizeEnd();
+                    Xm190Kit::settle (30);
+                };
+                // (the whole screen of a small test machine may be too narrow for the size drawn, too)
+                const auto roomy = [] (juce::Rectangle<int> r) {
+                    const auto* main = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+                    return main == nullptr || (r.getWidth() + 2 <= main->userArea.getWidth() && r.getHeight() + 40 <= main->userArea.getHeight());
+                };
+                const auto alike = [] (juce::Rectangle<int> a, juce::Rectangle<int> b) { return std::abs (a.getWidth() - b.getWidth()) <= juce::jmax (3, b.getWidth() / 100) && std::abs (a.getHeight() - b.getHeight()) <= juce::jmax (3, b.getHeight() / 100); };
+                juce::Rectangle<int> fitted, smaller, larger, again, past, pastAgain, big;
+                withArea ({ 0, 0, 640, 400 }, [&] {
+                    if (auto* w = open())
+                    {
+                        fitted = w->getBounds();
+                        draw (*w, fitted.getWidth() * 6 / 10);
+                        smaller = w->getBounds();
+                        draw (*w, fitted.getWidth() * 8 / 10);
+                        larger = w->getBounds();
+                    }
+                    closeChannelSettings();
+                    Xm190Kit::settle (20);
+                    if (auto* w = open())
+                    {
+                        again = w->getBounds();
+                        draw (*w, fitted.getWidth() * 11 / 10);
+                        past = w->getBounds();
+                    }
+                    closeChannelSettings();
+                    Xm190Kit::settle (20);
+                    if (auto* w = open())
+                        pastAgain = w->getBounds();
+                    closeChannelSettings();
+                    Xm190Kit::settle (20);
+                });
+                if (auto* w = open())
+                    big = w->getBounds();
+                closeChannelSettings();
+                const auto row = juce::String (name) + ": fitted " + text (fitted) + ", drawn smaller " + text (smaller) + ", then larger " + text (larger) + ", opened again " + text (again) + ", drawn past the edge " + text (past)
+                                 + ", opened again " + text (pastAgain) + ", on the whole screen " + text (big);
+                seen.add (row);
+                if (fitted.isEmpty() || larger.getWidth() <= smaller.getWidth() || again.getWidth() != larger.getWidth() || again.getHeight() != larger.getHeight() || std::abs (past.getWidth() - fitted.getWidth() * 11 / 10) > 3 || ! alike (pastAgain, fitted) || (roomy (past) ? big.getWidth() != past.getWidth() || big.getHeight() != past.getHeight() : big.getWidth() > past.getWidth() || big.getWidth() < fitted.getWidth()))
+                    bad.add (row);
+            }
+            log << "     " << seen.joinIntoString ("\n     ") << "\n";
+            check ("made larger by hand on a small screen: the size stays, also closed and opened again", bad.isEmpty() && seen.size() == 4, bad.joinIntoString ("; "));
+        }
+
+        // 4b. sizes nobody told LYNX about (Linux: the window manager's). Higher by a title bar long after the opening, the page as large
+        // as before: not kept, so the window doesn't grow at each opening. Drawn: kept to the pixel, also when it then grows like that again
+        {
+            AudioEngine engine (false);
+            engine.setSong (songOf (channelOf (InstrumentKind::kick), 0, ++fresh));
+            engine.dispatchPendingMessages();
+            juce::StringArray seen;
+            const auto size = [] (juce::DocumentWindow* w) { return w != nullptr ? juce::Point<int> (w->getWidth(), w->getHeight()) : juce::Point<int>(); };
+            const auto opening = [&] (juce::Point<int> given) { // the size it opens at; `given` (no origin) is set 1.7 s later
+                openChannelSettings (engine, 0);
+                Xm190Kit::settle (given.isOrigin() ? 120 : 1700);
+                auto* w = shown();
+                const auto opened = size (w);
+                if (w != nullptr && ! given.isOrigin())
+                {
+                    w->setSize (opened.x + given.x, opened.y + given.y);
+                    Xm190Kit::settle (40);
+                }
+                seen.add (opened.toString() + (given.isOrigin() ? juce::String() : ", then " + size (w).toString()));
+                closeChannelSettings();
+                Xm190Kit::settle (20);
+                return opened;
+            };
+            const auto first = opening ({ 0, 31 }), second = opening ({ 0, 31 });
+            const auto third = opening ({ 150, 60 }); // (drawn)
+            const auto drawn = opening ({ 0, 31 }), last = opening ({});
+            check ("a window manager's title bar more, late: not kept; drawn: to the pixel", first.x > 0 && second == first && third == first && drawn == first + juce::Point<int> (150, 60) && last == drawn, seen.joinIntoString ("; "));
+        }
+
+        // 4c. two screens: a window that was fitted to the small one stays there, also where its full size would lie mostly on the other
+        if (screensBefore.isEmpty() || screensBefore[0].totalArea.getWidth() < 1920 || screensBefore[0].totalArea.getHeight() < 720)
+            log << "     NOT RUN: two screens (the real one is too small to be split into two)\n";
+        else
+        {
+            const auto before = screens;
+            auto left = screens[0], right = screens[0];
+            left.totalArea = left.userArea = { 0, 0, 640, 480 };
+            right.totalArea = right.userArea = { 640, 0, 1280, 720 };
+            right.topLeftPhysical = { juce::roundToInt (640.0 * left.scale), 0 };
+            right.isMain = false;
+            screens.clear();
+            screens.add (left);
+            screens.add (right);
+            AudioEngine engine (false);
+            const auto uid = ++fresh;
+            engine.setSong (songOf (channelOf (InstrumentKind::sytrus), 0, uid));
+            engine.dispatchPendingMessages();
+            const auto key = windowplaces::channelKey (uid, 0);
+            juce::Point<int> whole (1079, 495); // (Sytrus' page: the size kept is that page's own)
+            juce::StringArray seen;
+            const auto openedAt = [&] (juce::Point<int> corner) {
+                windowplaces::fromVar (juce::JSON::parse ("[[\"" + key + "\", " + juce::String (corner.x) + ", " + juce::String (corner.y) + ", " + juce::String (whole.x) + ", " + juce::String (whole.y) + ", false], [\"" + key + "\", \"page\", "
+                                                            + juce::String (whole.x) + ", " + juce::String (whole.y) + ", \"sytrus\"]]"));
+                openChannelSettings (engine, 0);
+                Xm190Kit::settle (60);
+                auto* w = shown();
+                const auto r = w != nullptr ? w->getBounds() : juce::Rectangle<int>();
+                closeChannelSettings();
+                Xm190Kit::settle (10);
+                seen.add ("kept at " + corner.toString() + ": " + text (r));
+                return r;
+            };
+            const auto full = openedAt ({ 700, 60 });      // on the large screen: its full size
+            const auto byFullSize = juce::Desktop::getInstance().getDisplays().getDisplayForRect (full.withPosition (120, 60));
+            const auto onRight = byFullSize != nullptr && byFullSize->totalArea.getX() == 640;
+            const auto small = openedAt ({ 120, 60 });     // on the small one
+            check ("two screens: a window fitted to the small one stays there", onRight && full.getX() >= 640 && small.getRight() <= 640 && small.getWidth() < full.getWidth(), seen.joinIntoString ("; ") + (onRight ? "" : "; the full size did not lie on the other screen: nothing proven"));
+            screens = before;
+        }
+
+        // 5. (with a folder) every instrument's tabs in a window of its own: a page that grows past the screen on a tab change
+        if (folder != juce::File())
+        {
+            AudioEngine lister (false);
+            juce::StringArray before, after;
+            int seen = 0, pictures = 0;
+            for (const auto& e : generators::entries (lister))
+            {
+                if (e.kind == InstrumentKind::plugin || e.kind == InstrumentKind::patcher)
+                    continue;
+                const auto channel = e.make();
+                if (! channel || ! hasChannelSettings (channel->instrument))
+                    continue;
+                ++seen;
+                std::vector<int> grown; // (tab changes that made the window too large before; `tabs`: back to the first)
+                for (const auto on : { false, true })
+                {
+                    setKeepsProportionForTest (on);
+                    AudioEngine engine (false);
+                    engine.setSong (songOf (*channel, 0, ++fresh));
+                    engine.dispatchPendingMessages();
+                    openChannelSettings (engine, 0);
+                    Xm190Kit::settle (30);
+                    auto* w = shown();
+                    const auto tabs = w != nullptr ? juce::jmax (1, channelWindowTabs (*w)) : 0;
+                    if (tabs == 0 && on)
+                        after.add (juce::String (e.label) + ": no window");
+                    for (int tab = 0; tab <= tabs && w != nullptr; ++tab) // (and the first one again)
+                    {
+                        (void) showChannelWindowTab (*w, tab % tabs);
+                        Xm190Kit::settle (10);
+                        auto f = fault (w);
+                        // as large as its page, or as the screen allows: never smaller than it has to be
+                        const auto page = dynamic_cast<KeepsProportion&> (*w).proportionPage();
+                        const auto room = roomOf (*w);
+                        const auto factor = juce::jmin (1.0, room.x / (double) juce::jmax (1, page.width), room.y / (double) juce::jmax (1, page.height));
+                        if (on && f.isEmpty() && (w->getWidth() < page.width * factor - 3.0 || w->getHeight() < page.height * factor - 3.0))
+                            f = text (w->getBounds()) + ", smaller than it has to be: page " + juce::String (page.width) + " x " + juce::String (page.height) + ", room " + room.toString();
+                        const auto picture = "tab-" + juce::String (e.label).replaceCharacters (" /", "--") + "-" + juce::String (tab % tabs);
+                        if (on && std::find (grown.begin(), grown.end(), tab) != grown.end())
+                        {
+                            snap (w, picture + "-after");
+                            ++pictures;
+                        }
+                        if (f.isEmpty())
+                            continue;
+                        (on ? after : before).add (juce::String (e.label) + " tab " + juce::String (tab % tabs) + ": " + f);
+                        if (! on && tab > 0 && pictures < 6)
+                        {
+                            grown.push_back (tab);
+                            snap (w, picture + "-before");
+                        }
+                    }
+                    closeChannelSettings();
+                }
+            }
+            log << "     tabs before: " << (before.isEmpty() ? juce::String ("all right on this screen") : before.joinIntoString ("; ")) << "\n";
+            check (juce::String (seen) + " instruments, every tab: inside the screen, nothing empty beside the page, no smaller than it has to be", after.isEmpty() && seen > 40, after.joinIntoString ("; "));
+        }
+
+        if (taskbar > 0)
+            check ("the taskbar was there until the end", ! screens.isEmpty() && std::all_of (screens.begin(), screens.end(), [taskbar] (const auto& d) { return d.userArea.getBottom() <= d.totalArea.getBottom() - taskbar; }), barsSeen());
+        screens = screensBefore;
+        setKeepsProportionForTest (true);
+        closeChannelSettings();
+        windowplaces::all() = placesBefore;
+        setEditorDock (dockBefore);
+        setEditorsDetached (detachedBefore);
+        ui::motion::enabled() = motionBefore;
+        return result;
+#endif
+    }

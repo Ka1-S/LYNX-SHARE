@@ -87,7 +87,7 @@ Satu step adalah snap utama di toolbar, seperti di FL Studio. Pilih `1/16` dan s
 
 ### Yang belum ada
 
-- Kamu belum bisa memasukkan jeda (rest). Tombol numpad FL Studio untuk melewati satu step atau mundur satu step belum ada di LYNX SHARE. Untuk menyisakan celah, matikan step edit, klik penggaris untuk memindahkan posisi, lalu nyalakan lagi.
+- Untuk memasukkan jeda (rest), tekan `Numpad *`: ia melewati satu step. `Numpad /` mundur satu step. Seperti di FL Studio, keduanya bekerja saat transport berhenti.
 - Belum ada tombol untuk panjang not atau tie. Ubah panjang not sesudahnya di Piano roll.
 
 Lihat juga [Merekam not](/wiki/recording/#recording-notes).

@@ -87,7 +87,7 @@ Uno step è lo snap principale della barra degli strumenti, come in FL Studio. S
 
 ### Cosa non c'è ancora
 
-- Non puoi inserire una pausa. I tasti del tastierino numerico di FL Studio che saltano uno step o tornano indietro di uno non sono ancora in LYNX SHARE. Per lasciare uno spazio, disattiva lo step edit, clicca il righello per spostare la posizione e riattivalo.
+- Per inserire una pausa, premi `Numpad *`: salta uno step. `Numpad /` torna indietro di uno step. Come in FL Studio, funzionano entrambi a trasporto fermo.
 - Non ci sono tasti per la lunghezza delle note o per le legature. Cambia la lunghezza di una nota dopo, nel Piano roll.
 
 Vedi anche [Registrare le note](/wiki/recording/#recording-notes).

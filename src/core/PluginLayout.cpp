@@ -1957,7 +1957,7 @@ Layout ridgeStrip()
     }
     v.push_back (dial (130, 676, 22, "Drive amount", TR_NOOP ("Drive")));
     v.push_back (dial (174, 676, 20, "Drive input", TR_NOOP ("Input"), bipolar));
-    v.push_back (dial (216, 676, 20, "Drive trim", TR_NOOP ("Trim"), bipolar));
+    v.push_back (dial (216, 676, 20, "Drive trim", TR_NOOP ("@gain: Trim"), bipolar));
     v.push_back (dial (256, 676, 20, "Drive mix", TR_NOOP ("Mix")));
 
     // --- right column: dynamics, routing
@@ -2047,7 +2047,7 @@ Layout compressorLayout()
     // round 152: the vintage voicing's static curve — measured at every ratio (new instances) or round 150's (older projects)
     v.push_back (when (tabs (12, 7, 104, 16, "Vintage curve", TR_NOOP ("Old|Measured")), "Voicing", 0.5f, 1.0f));
     v.push_back (dial (300, 252, 30, "Mix", TR_NOOP ("Mix")));
-    v.push_back (dial (370, 252, 30, "Trim", TR_NOOP ("Trim"), bipolar));
+    v.push_back (dial (370, 252, 30, "Trim", TR_NOOP ("@gain: Trim"), bipolar));
     return l;
 }
 
@@ -2107,8 +2107,8 @@ Layout glowLeveler()
     v.push_back (knob (474, 270, 46, "Mix", TR_NOOP ("Mix"), 0, noCaption));
     v.push_back (label (438, 294, 24, 10, "0")); // the printed scale under the knob
     v.push_back (label (486, 294, 28, 10, "100"));
-    v.push_back (label (498, 260, 52, 24, TR_NOOP ("Trim"), bigCaption));
-    v.push_back (knob (574, 270, 46, "Trim", TR_NOOP ("Trim"), 0, (std::uint32_t) (bipolar | noCaption)));
+    v.push_back (label (498, 260, 52, 24, TR_NOOP ("@gain: Trim"), bigCaption));
+    v.push_back (knob (574, 270, 46, "Trim", TR_NOOP ("@gain: Trim"), 0, (std::uint32_t) (bipolar | noCaption)));
     v.push_back (label (536, 294, 24, 10, "-18"));
     v.push_back (label (588, 294, 24, 10, "18"));
     // round 165x: where Auto makeup was switched on (the reference's make-up follows the dial from there) — LYNX's own
@@ -2181,7 +2181,7 @@ Layout aetherLayout()
     v.push_back (dial (483, 186, 30, "High air", TR_NOOP ("High air")));
     v.push_back (dial (104, 96, 104, "Harmonics", TR_NOOP ("Mid air"), big));
     v.push_back (dial (336, 96, 104, "Air", TR_NOOP ("High air"), big));
-    v.push_back (dial (220, 120, 40, "Output", TR_NOOP ("Trim"), bipolar));
+    v.push_back (dial (220, 120, 40, "Output", TR_NOOP ("@gain: Trim"), bipolar));
     v.push_back (dial (66, 222, 26, "Exciter freq.", TR_NOOP ("Freq")));
     v.push_back (dial (142, 222, 26, "Character", TR_NOOP ("Even / odd"), bipolar));
     v.push_back (dial (220, 222, 26, "Mix", TR_NOOP ("Mix")));
@@ -2586,7 +2586,7 @@ Layout anvilLayout()
     v.push_back (section (4, 4, 146, 322, TR_NOOP ("Drive")));
     v.push_back (dial (77, 68, 52, "Drive", TR_NOOP ("Drive"), big));
     v.push_back (radio (30, 124, 94, 72, "Drive type", TR_NOOP ("Soft|Medium|Hard"), { 0.0f, 0.5f, 1.0f }));
-    v.push_back (dial (77, 226, 30, "Trim", TR_NOOP ("Trim")));
+    v.push_back (dial (77, 226, 30, "Trim", TR_NOOP ("@gain: Trim")));
     v.push_back (toggle (22, 286, 110, 26, "Comp", TR_NOOP ("Comp")));
     v.push_back (section (154, 4, 146, 322, "", boxed));
     v.push_back (dial (227, 58, 40, "Crunch", TR_NOOP ("Crunch")));

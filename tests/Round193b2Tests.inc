@@ -114,7 +114,7 @@ TEST (round193b2_576_the_note_says_where_the_new_one_is)
     CHECK (! parseAppImageNote ("version=0.1.36-beta\nfrom=0.1.35.1\nrollback=0\nold=/a/LYNX.AppImage\n").inPlace);
 }
 
-// --- #573: Ctrl+L gives the selected empty Playlist tracks their mixer tracks
+// --- #573: Alt+Shift+L (Ctrl+L until round 194t) gives the selected empty Playlist tracks their mixer tracks
 TEST (round193b2_573_empty_tracks_get_their_insert)
 {
     using namespace lynx;

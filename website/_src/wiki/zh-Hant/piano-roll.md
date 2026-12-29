@@ -87,7 +87,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ### 目前還沒有的功能
 
-- 你無法輸入休止符。FL Studio 中用來跳過一步或後退一步的數字鍵盤按鍵，LYNX SHARE 目前還沒有。若要留出空隙，請關閉步進編輯，點擊尺規移動位置，再重新開啟。
+- 若要輸入休止符，請按 `Numpad *`：跳過一步。`Numpad /` 後退一步。與 FL Studio 相同，兩者都在走帶停止時有效。
 - 沒有用來設定音符長度或連結線的按鍵。請事後在鋼琴捲軸中更改音符長度。
 
 另請參閱[錄製音符](/wiki/recording/#recording-notes)。
@@ -134,7 +134,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 | 移調 | `Shift+Up` / `Shift+Down` | 將選取範圍移動一個半音 |
 | 移調一個八度 | `Ctrl+Up` / `Ctrl+Down` | 將選取範圍移動一個八度 |
 | 微移 | `Shift+Left` / `Shift+Right` | 將選取範圍移動一個網格步 |
-| 捲動 | `Up` / `Down` / `Left` / `Right` | 捲動檢視。開啟 LYNX 附加功能 `方向鍵不按 Shift 也移動所選內容 (LYNX)` 時，以及在片段啟動版面和簡易版面中，則移動選取範圍 |
+| 捲動 | `Up` / `Down` / `Left` / `Right` | 捲動檢視。開啟 LYNX 附加功能 `方向鍵不按 Shift 也移動所選內容 (LYNX)` 時，以及在片段啟動工作流程和簡易工作流程中，則移動選取範圍 |
 | 快速量化 | `Ctrl+Q`（macOS 上為 `⌥⌘Q`） | 量化起點和長度 |
 | 量化起點 | `Shift+Q` | 只量化起點 |
 | 切碎 | `Ctrl+U` | 把音符依網格切碎 |

@@ -1,3 +1,4 @@
+#include "core/RateOption.h"
 #include "core/Crossfader.h"
 #include "core/RackRenderer.h"
 #include "core/DeltaListen.h"
@@ -5273,6 +5274,7 @@ RackRenderer::ChannelGains RackRenderer::channelPoint (const RackState& state, i
 
 void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
 {
+    const rateopt::Scope sameRates (state.song.sameSoundAtEveryRate); // round 192f (core/RateOption.h): this rack's switch on this thread
     if (subCount > 0 && (std::size_t) i < state.splitChannelAutos.size() && ! state.splitChannelAutos[(std::size_t) i].empty()) [[unlikely]]
         renderChannelT<true> (state, i, n);
     else
@@ -5282,6 +5284,7 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
 template <bool Parts>
 void RackRenderer::renderChannelT (const RackState& state, int i, int n) noexcept
 {
+    const rateopt::Scope sameRates (state.song.sameSoundAtEveryRate); // round 192f (core/RateOption.h): this rack's switch on this thread
     if (foreignChannel (i)) // (render-ahead: the other renderer renders it; the boundary brings it here)
     {
         releasingKeys[(std::size_t) i] = {}; // (round 190oa: its tail isn't heard here)
@@ -7297,6 +7300,7 @@ void RackRenderer::process (const RackState* state,
                             MeterBank* meters,
                             LiveEventQueue* moreLive) noexcept
 {
+    const rateopt::Scope sameRates (state != nullptr && state->song.sameSoundAtEveryRate); // round 192f (core/RateOption.h)
     const ScopedFlushDenormals noDenormals;
     const ScopedHostTimeline timelineScope (ownTimeline); // (round 190gq: a renderer ahead of the song has its own play head)
     const UnitTimer timer (countsAudio && profiling.load (std::memory_order_relaxed), units->processNs);
@@ -8680,6 +8684,7 @@ bool adaptiveThreads() noexcept
 void RackRenderer::processChunk (const RackState& state, bool playing, double startTick, int numSamples,
                                  float* left, float* right, MeterBank* meters, bool continuing) noexcept
 {
+    const rateopt::Scope sameRates (state.song.sameSoundAtEveryRate); // round 192f (core/RateOption.h): this rack's switch on this thread
     const auto chunkStartNs = workers != nullptr ? ProcessTimes::now() : 0;
     chunkPrelude (state, playing, startTick, numSamples, continuing);
     if (subCount > 0) // (round 190zu-A)
@@ -10886,6 +10891,7 @@ void RackRenderer::runSilencedTrack (const RackState& state, int t, int n, const
 
 void RackRenderer::processTrack (const RackState& state, int t, int n, MeterBank* meters) noexcept
 {
+    const rateopt::Scope sameRates (state.song.sameSoundAtEveryRate); // round 192f (core/RateOption.h): this rack's switch on this thread
     if (movingOfTrack (state, t) != nullptr) [[unlikely]]
         processTrackT<true> (state, t, n, meters);
     else
@@ -10895,6 +10901,7 @@ void RackRenderer::processTrack (const RackState& state, int t, int n, MeterBank
 template <bool Parts>
 void RackRenderer::processTrackT (const RackState& state, int t, int n, MeterBank* meters) noexcept
 {
+    const rateopt::Scope sameRates (state.song.sameSoundAtEveryRate); // round 192f (core/RateOption.h): this rack's switch on this thread
     // round 190ox: an envelope follower's insert: its level after the fader (silence unless set below)
     const auto followed = (std::size_t) t < state.followedTracks.size() && state.followedTracks[(std::size_t) t] != 0 && t < maxMixerTracks;
     if (followed)

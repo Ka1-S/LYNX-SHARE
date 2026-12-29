@@ -17,7 +17,7 @@ Audio editor, tek bir sesi dalga formu veya spektrogram olarak gösterir. Özell
 | Mixer, bir insert'in menüsü › `Ses editörü (bu insert'i kaydet)...` | O insert'i kaydedecek şekilde ayarlı bir editör |
 | Kayıt düğmesinin menüsü › `Ses editörüne kaydet...` | Boş bir editör |
 
-Clip-launch düzeninde, bir ses klibinin Clip View'undaki `Düzen` düğmesi sample'ı editör penceresinde açar.
+Klip başlatma iş akışında, bir ses klibinin Clip View'undaki `Düzen` düğmesi sample'ı editör penceresinde açar.
 
 ## Seçim
 

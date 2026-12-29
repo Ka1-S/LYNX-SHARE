@@ -4,7 +4,7 @@
 
 install197a() { # <extra packages...>
     { sudo apt-get update -qq; sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xdotool xclip imagemagick x11-utils "$@"; } > "$OUT/install.log" 2>&1 \
-        || { echo "could not install: $*"; tail -n 5 "$OUT/install.log"; }
+        || { echo "could not install: $* -- nothing is known (not green)"; tail -n 5 "$OUT/install.log"; exit 2; }
 }
 
 release197a() { # sets RELEASE_APP (0.1.35.1)
@@ -13,7 +13,8 @@ release197a() { # sets RELEASE_APP (0.1.35.1)
         mkdir -p "$TMPDIR/release"; tar -xzf "$TMPDIR/release.tar.gz" -C "$TMPDIR/release"
         RELEASE_APP="$(find "$TMPDIR/release" -name LYNX -type f | head -n 1)"
     fi
-    [[ -n "$RELEASE_APP" ]] || echo "no release 0.1.35.1 to compare with"
+    # (no 0.1.35.1 to compare with: the old side of every row is missing, so nothing is known)
+    [[ -n "$RELEASE_APP" ]] || { echo "no release 0.1.35.1 to compare with -- nothing is known (not green)"; exit 2; }
 }
 
 apps197a() { # prints "who app" lines of the programs there are

@@ -131,7 +131,7 @@ bool writeWavForLive (const juce::File& source, const juce::File& target)
 
 bool sampleNeedsWavForOtherApps (const juce::File& file) { return needsWavForLive (file); }
 
-juce::MemoryBlock losslessFlacOf (const float* const* planes, int channels, juce::int64 frames, double sampleRate, int* bitsUsed)
+juce::MemoryBlock losslessFlacOf (const float* const* planes, int channels, juce::int64 frames, double sampleRate, int* bitsUsed, const std::function<bool()>& goesOn)
 {
     if (channels < 1 || channels > 2 || frames <= 0 || frames > (juce::int64) std::numeric_limits<int>::max() || sampleRate <= 0.0)
         return {};
@@ -172,7 +172,7 @@ juce::MemoryBlock losslessFlacOf (const float* const* planes, int channels, juce
                     ints[(std::size_t) c][(std::size_t) i] = (int) std::llround ((double) planes[c][at + i] * 2147483648.0);
                 rows[c] = ints[(std::size_t) c].data();
             }
-            if (! writer->write (rows, n))
+            if (! writer->write (rows, n) || (goesOn && ! goesOn()))
                 return {};
         }
     }
@@ -185,7 +185,7 @@ juce::MemoryBlock losslessFlacOf (const float* const* planes, int channels, juce
     for (juce::int64 at = 0; at < frames; at += back.getNumSamples())
     {
         const auto n = (int) std::min<juce::int64> (back.getNumSamples(), frames - at);
-        if (! reader->read (&back, 0, n, at, true, channels > 1))
+        if (! reader->read (&back, 0, n, at, true, channels > 1) || (goesOn && ! goesOn()))
             return {};
         for (int c = 0; c < channels; ++c)
             if (std::memcmp (back.getReadPointer (c), planes[c] + at, (std::size_t) n * sizeof (float)) != 0)
@@ -196,12 +196,14 @@ juce::MemoryBlock losslessFlacOf (const float* const* planes, int channels, juce
     return out;
 }
 
-juce::MemoryBlock decodedWavForOtherApps (const juce::File& file, double& seconds, int& sampleRate, int& channels, bool* flac)
+juce::MemoryBlock decodedWavForOtherApps (const juce::File& file, double& seconds, int& sampleRate, int& channels, bool* flac, const std::function<bool()>& goesOn)
 {
     juce::MemoryBlock out;
     SampleLibrary library;
     const auto data = library.load (file.getFullPathName());
     if (data == nullptr || data->frames() <= 0 || data->sampleRate <= 0.0)
+        return out;
+    if (goesOn && ! goesOn())
         return out;
     channels = data->isStereo() ? 2 : 1;
     sampleRate = juce::roundToInt (data->sampleRate);
@@ -210,11 +212,13 @@ juce::MemoryBlock decodedWavForOtherApps (const juce::File& file, double& second
     {
         const float* planes[2] { data->leftData(), channels > 1 ? data->rightData() : nullptr };
         *flac = false;
-        if (auto lossless = losslessFlacOf (planes, channels, data->frames(), data->sampleRate); lossless.getSize() > 0)
+        if (auto lossless = losslessFlacOf (planes, channels, data->frames(), data->sampleRate, nullptr, goesOn); lossless.getSize() > 0)
         {
             *flac = true;
             return lossless;
         }
+        if (goesOn && ! goesOn())
+            return out;
     }
     {
         auto* stream = new juce::MemoryOutputStream (out, false);

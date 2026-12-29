@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![设置窗口的常规页面，顶部是各个页面标签](/assets/img/wiki/settings-general.webp)
 
-设置窗口有八个页面：音频、MIDI、常规、主题、文件、LYNX 附加功能、工程和信息。前六个属于程序本身。工程和信息属于已打开的工程，并随工程一起保存。每个页面在 `选项` 菜单顶部都有各自的条目。
+设置窗口有九个页面：按 FL Studio 的顺序为 MIDI、音频、常规、文件、主题、工程和信息，之后是 LYNX SHARE 自己的 Ableton Link 和 LYNX 附加功能。带 Downloader 的版本还会多一个 Downloader 页面。工程和信息属于已打开的工程，并随工程一起保存；其余页面属于程序本身。每个页面在 `选项` 菜单顶部都有各自的条目。
 
 ## 更改设置
 
