@@ -141,7 +141,7 @@ bool relaunchApp (const juce::File& fileToOpen)
     {
         juce::ChildProcess open;
         juce::StringArray command { "/usr/bin/open", "-n" };
-        for (const auto* name : { "LYNX_PROFILE_DIR", "LYNX_OFFLINE", "LYNX_NO_FL" }) // (round 192a: `open` starts it without this program's surroundings: another profile)
+        for (const auto* name : { "LYNX_PROFILE_DIR", "LYNX_OFFLINE", "LYNX_NO_FL", "LYNX_CONTROL_ENABLED", "LYNX_CONTROL_DISCOVERY" }) // (round 192a: `open` starts it without this program's surroundings: another profile)
             if (const auto value = juce::SystemStats::getEnvironmentVariable (name, {}); value.isNotEmpty())
                 command.addArray ({ "--env", juce::String (name) + "=" + value });
         command.add (app.getFullPathName());

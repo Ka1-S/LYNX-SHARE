@@ -541,7 +541,10 @@ def quit_watched(r, look, t):
         time.sleep(8)
         if m.proc.poll() is None:  # (LYNX is started again while the old one still waits, by the Dock's way)
             env = {k: v for k, v in m.env().items() if k.startswith(("LYNX_", "XDG_"))}
-            env["LYNX_CONTROL_DISCOVERY"] = str(m.profile / "control/again.json")
+            # (on a Mac the running LYNX is told, ends and starts the new one itself, which takes the place it was reached at)
+            place = m.profile / "control" / ("connection.json" if mac else "again.json")
+            place.unlink(missing_ok=True)
+            env["LYNX_CONTROL_DISCOVERY"] = str(place)
             t2 = time.time()
             if mac:
                 r["opened again"] = mac.open_again(Path(app).parents[2], env)
@@ -555,7 +558,7 @@ def quit_watched(r, look, t):
             if second:  # (it is a LYNX to work with: it answers, and is there a while later)
                 time.sleep(5)
                 try:
-                    c = ui_monkey.Client(m.profile / "control/again.json")
+                    c = ui_monkey.Client(place)
                     r["the new one answers"] = bool(c.call("ui.window", {}))
                 except Exception as e:
                     r["the new one answers"] = f"no: {e!r}"[:120]
