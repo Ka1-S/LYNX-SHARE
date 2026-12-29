@@ -1,7 +1,10 @@
 // Round 192b: an effect's reset() ("Stop sound", the option "Reset plugins on transport", a real-time export's clean start) leaves the unit as a new
-// one: what it plays next is, sample for sample, what a new unit with the same settings plays. For every kind: 20 settings (the default and 19 random ones),
+// one: what it plays next is, sample for sample, what a new unit with the same settings plays. For every kind: 20 settings (the default and 19 random ones; every
+// second one at engine revision 0, as in an old project),
 // noise with pauses, a sidechain, notes, blocks of uneven length and another tempo before the reset; once with the slot's own settings only ("own"),
 // once with others before them, as automation does ("moved"). Two new units never differ from each other, so a difference is what reset() left behind.
+
+#include "core/NativeEngines.h"
 
 namespace asnew192b
 {
@@ -108,6 +111,7 @@ Found look (EffectKind kind)
     Found found;
     auto slot = makeEffectSlot (kind);
     const auto usual = slot.params;
+    const auto newest = slot.engineRev;
     std::mt19937 random (77u + (unsigned) kind);
     std::uniform_real_distribution<float> value (0.0f, 1.0f);
     const auto make = [&slot] {
@@ -127,6 +131,7 @@ Found look (EffectKind kind)
             if (value (random) < 0.6f)
                 v = value (random);
         slot.params = own;
+        slot.engineRev = set % 2 == 0 ? newest : 0; // (every second one as in an old project)
         std::vector<float> fresh, again, afterOwn, afterMoved;
         const auto first = make(), second = make(), a = make(), b = make();
         if (first == nullptr)
