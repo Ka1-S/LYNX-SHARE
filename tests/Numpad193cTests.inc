@@ -31,6 +31,27 @@ TEST (round193c_numpad_keys_fall_back_to_an_old_plain_binding)
     CHECK (KeyMap::plainOfNumpad (numpadDivide) == '/' && KeyMap::plainOfNumpad ('/') == 0);
 }
 
+// Round 193c (JUCE fix 743, 192d): on Linux 0.1.35.1 gave the keypad's digits as the main keyboard's, so a key recorded on
+// Numpad 1 was saved as '1'. It keeps working from Numpad 1; with nothing of the user's, Numpad 1-9 stay FL's Select pattern.
+TEST (round193c_numpad_digits_fall_back_to_an_old_plain_binding)
+{
+    using namespace lynx::keys;
+    const Chord pad1 { numpad1, none }, one { '1', none }, pad9 { numpad9, none }, pad0 { numpad0, none };
+    KeyMap map;
+    CHECK (KeyMap::plainOfNumpad (numpad1) == '1' && KeyMap::plainOfNumpad (numpad0) == '0' && KeyMap::plainOfNumpad (numpad9) == '9');
+    CHECK (map.find (map.numpadFallback (pad1, Context::playlist), Context::playlist, false) == "pattern.select1");
+    CHECK (map.find (map.numpadFallback (pad9, Context::playlist), Context::playlist, false) == "pattern.select9");
+    map.setChords ("transport.metronome", { one });
+    CHECK (map.numpadFallback (pad1, Context::playlist) == one);
+    CHECK (map.find (map.numpadFallback (pad1, Context::playlist), Context::playlist, false) == "transport.metronome");
+    // only that digit: Numpad 9 keeps Select pattern 9, and Numpad 0 (no key on it, none on '0') stays itself
+    CHECK (map.find (map.numpadFallback (pad9, Context::playlist), Context::playlist, false) == "pattern.select9");
+    CHECK (map.numpadFallback (pad0, Context::playlist) == pad0);
+    // a default on the plain digit never takes the keypad's: Alt+Numpad 1 is not Alt+1's Open recent project 1
+    CHECK (map.numpadFallback (Chord { numpad1, alt }, Context::global) == (Chord { numpad1, alt }));
+    CHECK (map.numpadFallback (Chord { numpad1, ctrl }, Context::pianoRoll) == (Chord { numpad1, ctrl }));
+}
+
 // Q91 (round 193c): the fallback weighs only the place that has the keys. An old '+' of the user's on a Piano roll action
 // (recorded with Numpad + on Windows before 0.1.36) keeps working in the Piano roll, but Numpad + stays the next pattern in
 // the Playlist and the Channel rack, where that '+' means nothing.

@@ -1575,6 +1575,9 @@ void KeyMap::refreshMoved()
 
 int KeyMap::plainOfNumpad (int key) noexcept
 {
+    // (round 193c, 192d: the digits too; 0.1.35.1 on Linux saved a key recorded on Numpad 1 as the plain '1')
+    if (key >= numpad0 && key <= numpad9)
+        return '0' + (key - numpad0);
     return key == numpadPlus ? '+' : key == numpadMinus ? '-' : key == numpadMultiply ? '*' : key == numpadDivide ? '/' : 0;
 }
 
@@ -1608,6 +1611,10 @@ Chord KeyMap::numpadFallback (const Chord& c, Context focus) const
     plain.key = plainKey;
     if (userHere (plain))
         return plain;
+    // (a digit only for the user's own key: a default on the plain digit, Alt+1's Open recent project or the Piano roll's
+    // Ctrl+1, never takes the keypad's digit, which stays FL's Select pattern or nothing)
+    if (c.key >= numpad0 && c.key <= numpad9)
+        return c;
     return boundHere (c) || ! boundHere (plain) ? c : plain;
 }
 

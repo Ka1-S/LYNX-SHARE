@@ -198,7 +198,7 @@ public:
     // Q91 (round 193c): only the actions of `focus` and the global ones count, so a '+' of the user's own in the Piano roll
     // doesn't take Numpad + (the next pattern) away from the Playlist or the Channel rack.
     Chord numpadFallback (const Chord& chord, Context focus) const;
-    static int plainOfNumpad (int key) noexcept; // '+' '-' '*' '/' for numpadPlus / Minus / Multiply / Divide, else 0
+    static int plainOfNumpad (int key) noexcept; // '+' '-' '*' '/' for numpadPlus / Minus / Multiply / Divide, '0'-'9' for numpad0-9, else 0
 
     // Action triggered by `chord` with `focus` focused; "" for none. `typingPiano`: the piano is on.
     std::string find (const Chord& chord, Context focus, bool typingPiano) const;
