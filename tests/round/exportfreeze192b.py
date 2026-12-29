@@ -551,6 +551,7 @@ def quit_watched(r, look, t):
             second = until(lambda: next((x for x in windows() if x["pid"] not in (0, old) and "LYNX SHARE" in x["title"]), None), 40)
             r.update({"a new LYNX's window after s": round(time.time() - t2, 1) if second else None, "the old one still ran": m.proc.poll() is None})
             sh("import", "-window", "root", out / f"{label}-again.png")
+            files = lambda: {str(f.relative_to(m.profile)): f.stat().st_mtime_ns for f in (m.profile / "LYNX").rglob("*") if f.is_file()}
             if second:  # (it is a LYNX to work with: it answers, and is there a while later)
                 time.sleep(5)
                 try:
@@ -558,6 +559,7 @@ def quit_watched(r, look, t):
                     r["the new one answers"] = bool(c.call("ui.window", {}))
                 except Exception as e:
                     r["the new one answers"] = f"no: {e!r}"[:120]
+                was = files()
         else:
             r["opened again"] = "not tried: the old one had ended"
     for s in (3, 20, 40):
@@ -569,6 +571,8 @@ def quit_watched(r, look, t):
     r.update({"windows gone after s": look.gone(1), "gone from the Dock after s": look.gone(2), "ended after s, watched": round(look.ended - t, 2) if look.ended else None,
               "windows at 5 s": next((x[1] for x in look.seen if x[0] - t >= 5), [])})
     if second:
+        # (what the old one still writes to the settings both have: only its own end may be among it)
+        r["files written after the new one was up"] = sorted(f for f, t0 in files().items() if was.get(f) != t0)[:40]
         r["the new one is still there"] = any(x["pid"] == second["pid"] for x in windows())
         if child or second["pid"] in mac.processes(app):  # (this check's own: the one it has just started)
             os.kill(second["pid"], signal.SIGKILL)

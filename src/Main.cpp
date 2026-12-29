@@ -11561,6 +11561,19 @@ public:
         lynx::crashguard::note ("opened again while it still ended");
         endBesideStuckThread (lynx::pluginStuckInBlock (1.0));
         startsAgain = false; // (it stays: the project is nowhere on the disk)
+        if (file != juce::File()) // (what was opened isn't lost: it is asked for here, once what LYNX has to say has been read)
+            openWhenRead (file);
+    }
+    void openWhenRead (const juce::File& file)
+    {
+        juce::Timer::callAfterDelay (300, [this, file] {
+            if (mainWindow == nullptr || awayFromScreen)
+                return;
+            if (lynx::modalDialogOpen())
+                openWhenRead (file);
+            else
+                mainWindow->getContent().openFileRequest (file);
+        });
     }
     std::vector<juce::Component::SafePointer<juce::Component>> takenAway;
     bool awayFromScreen = false, startsAgain = false;

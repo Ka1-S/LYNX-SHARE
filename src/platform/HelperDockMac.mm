@@ -72,7 +72,8 @@ void shownInDock (bool shown, std::function<void()> openedAgain)
     {
         if (id delegate = [NSApp delegate]; delegate != nil && ! [delegate respondsToSelector: @selector (applicationShouldHandleReopen:hasVisibleWindows:)])
         {
-            class_addMethod ([delegate class], @selector (applicationShouldHandleReopen:hasVisibleWindows:), (IMP) shouldHandleReopen, "c@:@c");
+            const auto types = std::string (@encode (BOOL)) + "@:@" + @encode (BOOL);
+            class_addMethod ([delegate class], @selector (applicationShouldHandleReopen:hasVisibleWindows:), (IMP) shouldHandleReopen, types.c_str());
             [NSApp setDelegate: nil]; // (it asks a delegate once what it can answer: set again, it asks again)
             [NSApp setDelegate: delegate];
         }

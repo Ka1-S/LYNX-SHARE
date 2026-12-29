@@ -130,6 +130,9 @@ bool relaunchApp (const juce::File& fileToOpen)
         if (result > 32)
             return true;
     }
+    if (runningPackaged() && ! identity().simulated && file.isNotEmpty()) // (round 192a: the program inside the package can't be started with a file from here; Windows opens the file)
+        if ((INT_PTR) ShellExecuteW (nullptr, L"open", file.toWideCharPointer(), nullptr, nullptr, SW_SHOWNORMAL) > 32)
+            return true;
    #endif
    #if JUCE_MAC
     // (issue #441, round 193d: the program inside the bundle, opened as a file, runs in a Terminal window: measured on macOS 15.
