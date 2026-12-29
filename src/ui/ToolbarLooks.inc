@@ -684,7 +684,7 @@ void MainComponent::layoutSimpleToolbar (juce::Rectangle<int> bar, int menuWidth
         placePaletteButton (hintRow, true);
         if (! switchUp)
             placeLayoutSwitch (hintRow, 190, true, true);
-        if (menuRowHidden && ! hintBar.textFits (idleHint(), hintRow.getWidth())) // issue #322 (round 193d): see MainComponent::resized
+        if (menuRowHidden && ! hintBar.textFits (baseIdleHint(), hintRow.getWidth())) // issue #322 (round 193d): see MainComponent::resized
         {
             hintStripRow = h + 4;
             hintStripSwitch = ! switchUp;

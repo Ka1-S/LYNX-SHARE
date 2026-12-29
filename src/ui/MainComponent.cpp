@@ -2817,7 +2817,7 @@ void MainComponent::resized()
         // issue #322 (round 193d, the coordinator's rule): with the menus in macOS's menu bar, a hint column that cannot show
         // the idle hint whole (by the bar's own rules, HintBar::textFits) gives the hint bar, the Search field and the
         // switch to a strip under the toolbar (placeHintStrip); where it fits, all stays as it was
-        if (menuRowHidden && ! hintBar.textFits (idleHint(), hintRow.getWidth()))
+        if (menuRowHidden && ! hintBar.textFits (baseIdleHint(), hintRow.getWidth()))
         {
             hintStripRow = h + 4;
             hintStripSwitch = ! switchUp;
@@ -10645,7 +10645,13 @@ juce::String MainComponent::idleHint() const
         return tr ("Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager.", { scan.file });
     if (const auto scan = engine.getPluginHost().backgroundScan(); scan.running)
         return tr ("Scanning for plugins in the background: {0}% {1}", { juce::String (juce::roundToInt (scan.progress * 100.0f)), scan.file });
+    return baseIdleHint();
+}
 
+// issue #322 (round 193d, 192d): the hint the bar shows when nothing is going on, without the passing states above (a scan, a
+// count-in, waiting for input): the text the hint column is measured against (HintBar::textFits)
+juce::String MainComponent::baseIdleHint() const
+{
     // round 170e3: one line at 1920 (the typing piano's state shows on its own button)
     // round 190xt (audit UX-hintBar-D02 / D03): the keys come from the key map (the Live / REAPER key set or a remap),
     // the text with FL's keys stays the one translated; the Simple layout's narrow box leaves the windows out (it wrapped)
