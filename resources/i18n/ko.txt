@@ -16395,3 +16395,5 @@ countries: kr
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "LYNX SHARE 서버에 있는 저장한 프로젝트의 암호화된 사본: 복원하거나 삭제합니다"
 "Cloud: 1 copy of this project" = "클라우드: 이 프로젝트의 사본 1개"
 "1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "사본 1개, {1} 중 {0} 사용. 각 사본은 14일 동안 보관되며 프로젝트마다 최신 10개가 유지됩니다."
+"not for this control" = "이 컨트롤에서는 사용할 수 없음"
+"Automation for last tweaked parameter: {0}" = "마지막으로 조정한 파라미터의 오토메이션: {0}"

@@ -16398,3 +16398,5 @@ countries: nl be
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "De versleutelde kopieën van je opgeslagen projecten op de server van LYNX SHARE: herstel of verwijder ze"
 "Cloud: 1 copy of this project" = "Cloud: 1 kopie van dit project"
 "1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "1 kopie, {0} van {1} gebruikt. Elke kopie wordt 14 dagen bewaard; een project houdt de 10 nieuwste."
+"not for this control" = "niet voor deze regelaar"
+"Automation for last tweaked parameter: {0}" = "Automatisering voor laatst aangepaste parameter: {0}"

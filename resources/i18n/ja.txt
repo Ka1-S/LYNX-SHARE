@@ -16395,3 +16395,5 @@ countries: jp
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "LYNX SHAREのサーバーにある、保存したプロジェクトの暗号化されたコピー: 復元または削除できます"
 "Cloud: 1 copy of this project" = "クラウド: このプロジェクトのコピー1件"
 "1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "コピー1件、{1}中{0}を使用。各コピーは14日間保管され、プロジェクトごとに新しい10件が残ります。"
+"not for this control" = "このコントロールでは使えません"
+"Automation for last tweaked parameter: {0}" = "最後に操作したパラメーターのオートメーション：{0}"

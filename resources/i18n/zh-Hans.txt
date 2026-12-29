@@ -16396,3 +16396,5 @@ countries: cn sg
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "LYNX SHARE服务器上已保存工程的加密副本：可还原或删除"
 "Cloud: 1 copy of this project" = "云端：此工程有1个副本"
 "1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "1个副本，已使用{0}，共{1}。每个副本保留14天；每个工程保留最新的10个。"
+"not for this control" = "不适用于此控件"
+"Automation for last tweaked parameter: {0}" = "为最后调整的参数创建自动化：{0}"

@@ -8204,6 +8204,8 @@ void AudioEngine::noteTweaked (const AutomationTarget& target, bool held)
     }
 
     lastTweaked.note (song, target);
+    if (! automationMoves (song, target)) // round 193d: no clip could move it (an effect's hidden parameter): nothing to record
+        return;
 
     const auto now = juce::Time::getMillisecondCounterHiRes();
     auto it = std::find_if (touches.begin(), touches.end(), [&] (const Touch& t) { return t.target == target; });

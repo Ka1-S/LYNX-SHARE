@@ -16395,3 +16395,5 @@ countries: tr
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "Kaydedilen projelerinizin LYNX SHARE sunucusundaki şifreli kopyaları: geri getirin veya silin"
 "Cloud: 1 copy of this project" = "Bulut: bu projenin 1 kopyası"
 "1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "1 kopya, {1} alanın {0} kadarı kullanıldı. Her kopya 14 gün saklanır; bir proje en yeni 10 kopyasını tutar."
+"not for this control" = "bu kontrol için değil"
+"Automation for last tweaked parameter: {0}" = "Son oynanan parametre için otomasyon: {0}"

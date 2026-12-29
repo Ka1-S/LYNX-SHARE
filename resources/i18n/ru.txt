@@ -16395,3 +16395,5 @@ countries: ru by kz
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "Зашифрованные копии сохранённых проектов на сервере LYNX SHARE: восстановить или удалить их"
 "Cloud: 1 copy of this project" = "Облако: 1 копия этого проекта"
 "1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "1 копия, использовано {0} из {1}. Каждая копия хранится 14 дней; для проекта остаются 10 самых новых."
+"not for this control" = "не для этого регулятора"
+"Automation for last tweaked parameter: {0}" = "Автоматизация последнего измененного параметра: {0}"

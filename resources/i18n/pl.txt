@@ -16395,3 +16395,5 @@ countries: pl
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "Zaszyfrowane kopie zapisanych projektów na serwerze LYNX SHARE: przywracaj je lub usuwaj"
 "Cloud: 1 copy of this project" = "Chmura: 1 kopia tego projektu"
 "1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "1 kopia, wykorzystane {0} z {1}. Każda kopia jest przechowywana 14 dni; projekt zachowuje 10 najnowszych."
+"not for this control" = "nie dla tego pokrętła"
+"Automation for last tweaked parameter: {0}" = "Automatyka ostatnio zmienionego parametru: {0}"

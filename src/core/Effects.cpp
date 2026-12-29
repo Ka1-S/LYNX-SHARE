@@ -6084,6 +6084,26 @@ EffectSlot makeEffectSlot (EffectKind kind)
     return slot;
 }
 
+int automatedEffectParamCount (const EffectSlot& slot) noexcept
+{
+    // round 190pt: a Vocodex with liveControls has FL's 20 controls as hidden parameters that automation moves
+    if (slot.kind == EffectKind::vocodex && slot.params[(std::size_t) vocodex::liveControls] >= 0.5f)
+        return vocodex::paramCount;
+    return (int) std::min (slot.params.size(), effectInfo (slot.kind).params.size());
+}
+
+bool automationMoves (const Song& song, const AutomationTarget& t) noexcept
+{
+    if (t.kind != AutomationTargetKind::effectParam || t.index < 0 || t.index >= (int) song.mixer.size())
+        return true;
+    const auto& effects = song.mixer[(std::size_t) t.index].effects;
+    if (t.slot < 0 || t.slot >= (int) effects.size())
+        return true;
+    const auto& slot = effects[(std::size_t) t.slot];
+    return slot.kind == EffectKind::plugin || slot.kind == EffectKind::patcher // (their own parameters)
+           || t.param < automatedEffectParamCount (slot);
+}
+
 std::size_t savedEffectParamCount (const EffectSlot& slot) noexcept
 {
     if (slot.kind == EffectKind::plugin)

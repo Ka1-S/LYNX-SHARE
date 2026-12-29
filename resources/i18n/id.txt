@@ -16399,3 +16399,5 @@ countries: id
 "The encrypted copies of your saved projects on LYNX SHARE's server: restore or delete them" = "Salinan terenkripsi dari proyek tersimpan Anda di server LYNX SHARE: pulihkan atau hapus"
 "Cloud: 1 copy of this project" = "Cloud: 1 salinan proyek ini"
 "1 copy, {0} of {1} used. Each copy is kept 14 days; a project keeps its newest 10." = "1 salinan, {0} dari {1} terpakai. Setiap salinan disimpan 14 hari; satu proyek menyimpan 10 yang terbaru."
+"not for this control" = "tidak untuk kontrol ini"
+"Automation for last tweaked parameter: {0}" = "Otomasi untuk parameter yang terakhir diubah: {0}"
