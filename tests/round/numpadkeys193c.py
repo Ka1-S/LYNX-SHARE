@@ -3,7 +3,7 @@
 
 Round 193c (JUCE fix 743), the same rows on Linux (xdotool through the X server; <layout> "us" or "de", set with setxkbmap)
 and on Windows (SendInput with scan codes, as a keyboard sends them). Num Lock is on, as for a user typing digits.
-With the typing keyboard to piano on (LYNX's default) and then off (Ctrl+T, as a user switches it), in the Playlist:
+With the typing keyboard to piano on (LYNX's default) and then off (its toolbar button, as a user switches it), in the Playlist:
     Numpad +  the next pattern            Numpad -  the previous pattern
     Numpad 1..9  pattern 1..9 (FL's "Select pattern")
     Numpad 0, *, /  the pattern stays
@@ -317,6 +317,18 @@ def is_note(picture):
     return differ(picture, template) < 0.08
 
 
+def typing_off():
+    x, y, w, h = screen_of(op("ui.find", {"target": "typingPiano"}))
+    if x >= 0 and w > 0:
+        click(x + w // 2, y + h // 2); time.sleep(0.8)
+        say("%s: the typing keyboard switched off by its button at %d,%d" % (who, x + w // 2, y + h // 2))
+    else: # (off the runner's narrow toolbar: Ctrl+T with the keys outside the panels, a click on the hint bar first)
+        click(hintBox[0] + hintBox[2] // 2, hintBox[1] + hintBox[3] // 2); time.sleep(0.5)
+        key("t", "ctrl"); time.sleep(0.8)
+        say("%s: the typing keyboard switched off by Ctrl+T after a click on the hint bar (its button is not on the screen)" % who)
+    return True
+
+
 def metronome():
     return str(((op("ui.find", {"target": "metronome"}).get("result") or {}).get("control") or {}).get("on", "?")).lower()
 
@@ -324,8 +336,9 @@ def metronome():
 if mode == "oldkey":
     red = cannot = 0
     for state in ("on", "off"):
-        if state == "off":
-            focus_playlist(); key("t", "ctrl"); time.sleep(0.8)
+        if state == "off" and not typing_off():
+            cannot += 1
+            continue
         focus_playlist()
         reset_hint(); key("q"); time.sleep(0.8); q = grab(*hintBox)
         if is_note(q) != (state == "on"):
@@ -351,8 +364,10 @@ keys = ["KP_5", "KP_Add", "KP_Subtract"] + ["KP_%d" % d for d in range(1, 10)] +
 label = {"KP_Add": "Numpad +", "KP_Subtract": "Numpad -", "KP_Multiply": "Numpad *", "KP_Divide": "Numpad /"}
 red = cannot = 0
 for state in ("on", "off"):
-    if state == "off":
-        focus_playlist(); key("t", "ctrl"); time.sleep(0.8)
+    if state == "off": # (a click on the toolbar's typing keyboard button: Ctrl+T in the Playlist is FL's "Time markers: Add auto")
+        if not typing_off():
+            cannot += 1
+            continue
     focus_playlist()
     # the typing keyboard's state, as the user sees it: Q plays a note or not
     reset_hint(); key("q"); time.sleep(0.8); q = grab(*hintBox)
