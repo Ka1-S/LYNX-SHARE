@@ -91,47 +91,7 @@ passing() { # <name> <app>
   stop
 }
 passing 0.1.35.1 "$W/0.1.35.1.app"; passing this-build "$1"
-python3 - "$out" << 'PY'
-import sys
-from pathlib import Path
-from PIL import Image, ImageChops
-out = Path(sys.argv[1])
-def under(p):  # the area under the banner (a strip shows there), against the same area of 0.1.35.1's picture
-    return Image.open(p).convert("RGB").crop((0, 145, 1440, 200))
-for pic in ("1-scan", "2-resized", "3-later"):
-    a, b = under(out / f"0.1.35.1-passing/{pic}.png"), under(out / f"this-build-passing/{pic}.png")
-    n = sum(1 for v in ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 40 else 0).getdata() if v)
-    print(f"RESULT passing {pic}: under the banner {n} px differ from 0.1.35.1 -> {'no strip' if n <= 200 else 'STRIP'}")
-PY
-python3 - "$out" << 'PY'
-import json, re, sys
-from pathlib import Path
-out = Path(sys.argv[1])
-hint = "Pointatanythingforhelp"
-from PIL import Image, ImageChops
-def differ(pa, pb, box):
-    a = Image.open(pa).convert("RGB").crop(box); b = Image.open(pb).convert("RGB").crop(box)
-    d = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 40 else 0)
-    return sum(1 for v in d.getdata() if v), d.getbbox()
-norm = lambda t: re.sub(r"[^a-z]", "", t.lower())
-whole = lambda t: "pointatanythingforhelp" in norm(t) and "playstop" in norm(t)  # (the idle hint, its first words and its last)
-for w in (820, 1024, 1100, 1280, 1440):
-    for style in ("pattern", "simple"):
-        pa, pb = out / f"0.1.35.1-{w}" / f"{style}-full.png", out / f"this-build-{w}" / f"{style}-full.png"
-        try:
-            ja = json.load(open(out / f"0.1.35.1-{w}" / f"{style}.json")); jb = json.load(open(out / f"this-build-{w}" / f"{style}.json"))
-        except Exception as e:
-            print(f"RESULT {style} {w}: not read ({e})"); continue
-        wa, wb = whole(ja["ocr"]), whole(jb["ocr"])
-        n, where = differ(pa, pb, (40, 53, w, 128))   # the toolbar band right of the hint column: the panels
-        m, wm = differ(pa, pb, (0, 25, w, 200))       # the window's whole top: toolbar, banner, strip
-        st, _ = differ(pa, pb, (0, 145, w, 200))      # (192d) under the banner: a strip there in this build only
-        print(f"STRIP {style} {w}: {'yes' if st > 200 else 'no'} ({st} px differ under the banner)")
-        if wa:
-            ok = wb and m == 0
-            print(f"RESULT {style} {w}: 0.1.35.1's hint whole; this build's whole: {wb}; the top differs in {m} px {wm or ''} -> {'ok' if ok else 'FAIL'}")
-        else:
-            ok = wb and n == 0
-            print(f"RESULT {style} {w}: 0.1.35.1's hint cut; this build's whole (strip): {wb}; the panels differ in {n} px {where or ''} -> {'ok' if ok else 'FAIL'}")
-PY
+# the rows (mac2/macui3cmp.py: they can be judged again from a run's stored pictures; 192d, run 52442838199)
+python3 "$here/macui3cmp.py" "$out"; rc=$?
 echo; echo "== all"; grep '^RESULT' "$out/macui3.log"
+exit $rc
