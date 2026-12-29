@@ -16120,3 +16120,5 @@ countries: nl be
 "Align to a lead vocal..." = "Uitlijnen met een hoofdstem..."
 "After (the aligned version)" = "Erna"
 "Not in time with the lead" = "Niet gelijk met de hoofdstem"
+"Transport announcements" = "Transportmeldingen"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "Spreek wijzigingen in het afspelen en opnemen uit. In Windows controleert de automatische stand of er een schermlezer actief is. Kies Aan als je schermlezer niet wordt herkend."

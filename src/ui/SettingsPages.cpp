@@ -675,6 +675,17 @@ public:
                 hooks.showTips (showTips.getToggleState());
         };
         add (showTips);
+        add (transportLabel);
+        add (transportBox);
+        styleLabel (transportLabel, tr ("Transport announcements"));
+        transportBox.setTitle (transportLabel.getText());
+        transportBox.setComponentID ("general.transportAnnouncements");
+        transportBox.addItem (tr ("Auto"), 1);
+        transportBox.addItem (tr ("On"), 2);
+        transportBox.addItem (tr ("Off"), 3);
+        transportBox.setSelectedId (options.transportAnnouncements + 1, juce::dontSendNotification);
+        transportBox.onChange = [this] { change ([&] { options.transportAnnouncements = transportBox.getSelectedId() - 1; }); };
+        transportBox.setTooltip (tr ("Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected."));
         for (auto* t : { &inputTitle, &miscTitle, &undoTitle })
             add (*t);
         // issue #221 (round 190ng): where a remembered "Remember my choice" answer is undone
@@ -899,6 +910,7 @@ public:
             manageShortcuts.setTooltip (tr ("See, search and change every keyboard shortcut."));
             words (manageShortcuts, "keyboard shortcuts hotkeys key bindings keymap");
             words (shortcutSetBox, "keyboard shortcut set ableton live reaper ctrl+d duplicate deselect");
+            words (transportBox, "accessibility screen reader speech voice play stop recording transport announcements");
             words (manageMessages, "dialogs questions don't ask again remember my choice warnings");
             words (crashBox, "crash report bug privacy telemetry");
             words (sessionCounter, "session counter statistics stability crash-free telemetry privacy anonymous");
@@ -909,7 +921,7 @@ public:
             words (oscButton, "OSC TouchOSC Lemur phone tablet web remote network");
         }
 
-        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox, &shortcutSetBox, &channelBox, &cacheBudgetBox })
+        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox, &transportBox, &shortcutSetBox, &channelBox, &cacheBudgetBox })
             styleCombo (*b);
         juce::ignoreUnused (engine, persistent);
     }
@@ -1008,6 +1020,7 @@ private:
 
         r.section (hintsTitle); // FL's General › Hints and warnings (round 186c)
         showTips.setBounds (r.full (24)); // (round 190qx)
+        transportBox.setBounds (r.row (transportLabel, 160));
         manageMessages.setBounds (r.full().removeFromLeft (180));
         messagesNote.setBounds (r.note (messagesNote, 18)); // (round 190ng: its own wrapped line under the button)
         dataSizeBox.setBounds (r.row (dataSizeLabel, 160)); // (round 190mr, DF-147)
@@ -1385,6 +1398,8 @@ private:
     juce::ToggleButton undoKnobTweaks; // round 190mv (DF-134)
     juce::Label dataSizeLabel;                        // round 190mr (DF-147)
     juce::ComboBox dataSizeBox;
+    juce::Label transportLabel;
+    juce::ComboBox transportBox;
     juce::Label shortcutSetLabel;    // issue #412 (round 190vq)
     juce::ComboBox shortcutSetBox;
     juce::ToggleButton clickHold, bothButtons; // round 190mr (DE-63, DE-16)

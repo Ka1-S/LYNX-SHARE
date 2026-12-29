@@ -16116,3 +16116,5 @@ countries: pl
 "Align to a lead vocal..." = "Wyrównaj do głównego wokalu..."
 "After (the aligned version)" = "Po"
 "Not in time with the lead" = "Nierówno z głównym wokalem"
+"Transport announcements" = "Komunikaty o odtwarzaniu"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "Odczytuj zmiany stanu odtwarzania i nagrywania. W systemie Windows tryb automatyczny sprawdza, czy działa czytnik ekranu. Jeśli nie został wykryty, wybierz „Wł.”."

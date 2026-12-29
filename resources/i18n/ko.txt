@@ -16120,3 +16120,5 @@ countries: kr
 "Align to a lead vocal..." = "리드 보컬에 맞추기..."
 "After (the aligned version)" = "이후"
 "Not in time with the lead" = "리드와 어긋난 부분"
+"Transport announcements" = "재생 상태 음성 안내"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "재생 및 녹음 상태가 바뀌면 음성으로 알립니다. Windows에서 자동 모드는 화면 읽기 프로그램이 실행 중인지 확인합니다. 감지되지 않으면 켜짐을 선택하세요."

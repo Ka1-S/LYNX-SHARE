@@ -16120,3 +16120,5 @@ countries: it ch sm
 "Align to a lead vocal..." = "Allinea a una voce principale..."
 "After (the aligned version)" = "Dopo"
 "Not in time with the lead" = "Fuori tempo rispetto alla principale"
+"Transport announcements" = "Annunci di trasporto"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "Annuncia i cambiamenti di riproduzione e registrazione. Su Windows, la modalità automatica verifica se è attivo un lettore di schermo. Se non viene rilevato, scegli «On»."

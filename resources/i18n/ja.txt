@@ -16120,3 +16120,5 @@ countries: jp
 "Align to a lead vocal..." = "リードボーカルにそろえる..."
 "After (the aligned version)" = "変更後"
 "Not in time with the lead" = "リードとずれている部分"
+"Transport announcements" = "再生状態の読み上げ"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "再生や録音の状態が変わったときに読み上げます。Windows では「自動」でスクリーンリーダーの使用を確認します。検出されない場合は「オン」を選んでください。"

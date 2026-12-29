@@ -16123,3 +16123,5 @@ countries: de at ch li lu
 "Align to a lead vocal..." = "An einer Hauptstimme ausrichten..."
 "After (the aligned version)" = "Nachher"
 "Not in time with the lead" = "Nicht im Takt mit der Hauptstimme"
+"Transport announcements" = "Wiedergabeansagen"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "Änderungen bei Wiedergabe und Aufnahme ansagen. Im Automatikmodus wird unter Windows geprüft, ob ein Screenreader aktiv ist. Wähle „An“, falls er nicht erkannt wird."

@@ -16116,3 +16116,5 @@ countries: tr
 "Align to a lead vocal..." = "Ana vokale hizala..."
 "After (the aligned version)" = "Sonra"
 "Not in time with the lead" = "Ana vokalle aynı anda değil"
+"Transport announcements" = "Çalma durumu duyuruları"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "Çalma ve kayıt durumundaki değişiklikleri seslendirir. Windows’ta otomatik mod, ekran okuyucunun etkin olup olmadığını denetler. Algılanmazsa Açık seçeneğini belirleyin."
