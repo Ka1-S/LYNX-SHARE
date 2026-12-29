@@ -72,6 +72,7 @@
 #include "core/FxSleep.h"
 
 #include <algorithm>
+#include <bit>
 #include <atomic>
 #include <limits>
 #include <cmath>
@@ -6438,6 +6439,84 @@ std::unique_ptr<Effect> makeEffect (const EffectSlot& slot)
 
 namespace
 {
+std::uint64_t hashOfParams (const EffectParams& params) noexcept
+{
+    std::uint64_t h = 1469598103934665603ull;
+    for (const auto v : params)
+        h = (h ^ std::bit_cast<std::uint32_t> (v)) * 1099511628211ull;
+    return h;
+}
+
+bool asNewAfterReset (EffectKind kind) noexcept
+{
+    switch (kind)
+    {
+        case EffectKind::plugin: // (hold other units, a recording or a sample)
+        case EffectKind::patcher:
+        case EffectKind::parallel:
+        case EffectKind::edison:
+        case EffectKind::newtone:
+        case EffectKind::newtime:
+        case EffectKind::scratcher:
+        // (something goes on after their reset(): the list in tests/EffectsAsNew192bTests.inc says what)
+        case EffectKind::compressor:
+        case EffectKind::filter:
+        case EffectKind::vintagePhaser:
+        case EffectKind::fruityLimiter:
+        case EffectKind::fruityWaveShaper:
+        case EffectKind::reeverb2:
+        case EffectKind::stereoShaper:
+        case EffectKind::stereoEnhancer:
+        case EffectKind::transientProcessor:
+        case EffectKind::hyperChorus:
+        case EffectKind::vintageChorus:
+        case EffectKind::fruityPanOMatic:
+        case EffectKind::fruityBloodOverdrive:
+        case EffectKind::grossBeat:
+        case EffectKind::luxeVerb:
+        case EffectKind::flPitchShifter:
+        case EffectKind::fruityFastLP:
+        case EffectKind::fruityFreeFilter:
+        case EffectKind::fruityFilter:
+        case EffectKind::multibandDelay:
+        case EffectKind::emphasizer:
+        case EffectKind::flFrequencyShifter:
+        case EffectKind::flLowLifter:
+        case EffectKind::flCenter:
+        case EffectKind::flBassBoost:
+        case EffectKind::fl7BandEq:
+        case EffectKind::flDelay1:
+        case EffectKind::flEmphasis:
+        case EffectKind::flTransporter:
+        case EffectKind::pocketSpacer:
+        case EffectKind::pocketWowFlutter:
+        case EffectKind::pocketFlanger:
+        case EffectKind::pocketTremolo:
+        case EffectKind::pocketWaveshaper:
+        case EffectKind::pocketReverbClassic:
+        case EffectKind::pocketReverb2:
+        case EffectKind::pocketReverb:
+        case EffectKind::orbit:
+            return false;
+        default: return true;
+    }
+}
+
+bool keepsWhatItWasMadeWith (EffectKind kind) noexcept
+{
+    switch (kind)
+    {
+        case EffectKind::effector:
+        case EffectKind::facetEq:
+        case EffectKind::hushDeEsser:
+        case EffectKind::aether:
+        case EffectKind::atrium:
+        case EffectKind::echoform:
+        case EffectKind::quellDenoiser: return true;
+        default: return false;
+    }
+}
+
 std::unique_ptr<Effect> makeEffectOfSlot (const EffectSlot& slot)
 {
     if (slot.kind == EffectKind::parallel)

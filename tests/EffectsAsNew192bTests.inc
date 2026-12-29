@@ -101,9 +101,9 @@ void play (Effect& effect, const EffectParams& params, unsigned seed, double sec
 // how many of the 20 settings differ, "own" and "moved", and by how much at most; `alike`: two new units played the same each time
 struct Found
 {
-    int own = 0, moved = 0;
+    int own = 0, moved = 0, made = 0; // (`made`: made with other settings than the slot has now)
     double most = 0.0;
-    bool alike = true, made = false;
+    bool alike = true, there = false;
 };
 
 Found look (EffectKind kind)
@@ -136,7 +136,7 @@ Found look (EffectKind kind)
         const auto first = make(), second = make(), a = make(), b = make();
         if (first == nullptr)
             return found;
-        found.made = true;
+        found.there = true;
         play (*first, own, 9 + set, 0.4, 128.0, &fresh);
         play (*second, own, 9 + set, 0.4, 128.0, &again);
         // (by value: -0 and +0 are one silence)
@@ -156,6 +156,15 @@ Found look (EffectKind kind)
                 found.most = std::max (found.most, (double) std::abs (x[i] - fresh[i]));
             return 1;
         };
+        slot.params = other;
+        const auto c = make();
+        play (*c, other, 3 + set, 0.3, 110.0, nullptr);
+        play (*c, own, 50 + set, 0.2, 140.0, nullptr);
+        c->reset();
+        const auto sameLatency = c->latencySamples() == first->latencySamples();
+        std::vector<float> afterMade;
+        play (*c, own, 9 + set, 0.4, 128.0, &afterMade);
+        found.made += same (afterMade, fresh) && sameLatency ? 0 : 1;
         found.own += differs (afterOwn);
         found.moved += differs (afterMoved);
     }
@@ -174,7 +183,7 @@ void part (int which)
             || kind == EffectKind::newtime || kind == EffectKind::scratcher)
             continue;
         const auto found = look (kind);
-        if (! found.made)
+        if (! found.there)
             continue;
         ++looked;
         const auto name = natives::effectMenuName (kind);
@@ -188,6 +197,11 @@ void part (int which)
             std::printf ("  %s (kind %d): after reset() unlike a new one with %d of 20 settings, with others before %d of 20, at most %.1e%s%s\n", name.c_str(), k, found.own, found.moved,
                          found.most, ! known ? "" : right ? "; as new now, take it out of the list; it said: " : "; in the list: ", known ? listed->why : "");
         CHECK (right || known);
+        // what an export's start goes by (AudioEngine::resetInPlace)
+        CHECK (asNewAfterReset (kind) == ! known);
+        if (found.made > 0 && ! known && ! keepsWhatItWasMadeWith (kind))
+            std::printf ("  %s (kind %d): made with other settings, it is unlike a new one after reset() with %d of 20: keepsWhatItWasMadeWith has to say so\n", name.c_str(), k, found.made);
+        CHECK (found.made == 0 || known || keepsWhatItWasMadeWith (kind));
     }
     CHECK (looked > 30);
 }

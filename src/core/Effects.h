@@ -112,6 +112,12 @@ std::string formatEffectParam (EffectKind kind, int param, float value01, double
 std::string formatEffectParam (EffectKind kind, int param, float value01, double bpm, const EffectParams& context);
 
 EffectSlot makeEffectSlot (EffectKind kind);
+// Round 192b: whether reset() leaves this kind's unit as a new one, sample for sample (tests/EffectsAsNew192bTests.inc looks at every kind), so
+// that a real-time export can start with it instead of a new one; and whether that holds only while the slot has the settings the unit was made
+// with (buffers or a latency chosen then)
+bool asNewAfterReset (EffectKind kind) noexcept;
+bool keepsWhatItWasMadeWith (EffectKind kind) noexcept;
+std::uint64_t hashOfParams (const EffectParams& params) noexcept; // (to tell those settings)
 // The basic Filter's second stage at 24 dB/oct (round 190da, its appended Slope): the same type and cutoff, Q2 =
 // 0.5 + x / (1 + x) for the first stage's Q = 0.5 + 2x / (1 − x) — the pair Ableton Live 12.4's Auto Filter runs
 // (measured in round 190cz: both stages cookbook biquads, 0.003 dB); at Q 0.5 both are 0.5

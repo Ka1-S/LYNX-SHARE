@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <tuple>
 #include <utility>
 #include <functional>
@@ -2478,6 +2479,12 @@ private:
     RackState::MadeAhead* aheadNow = nullptr; // (for the publish that takes them)
     bool startBounceFresh (double until);
     void markUnitsFresh();
+    // an effect that the start resets instead of making it anew (RackRenderer::resettable)
+    bool resetInPlace (std::size_t track, std::size_t slot) const;
+    // resets them all, on a few threads, while the rack stands still. False: a block did not end by `until`
+    bool resetKeptUnits (double until);
+    // the settings (their hash) the running units of those kinds were made with (keepsWhatItWasMadeWith)
+    std::unordered_map<const Effect*, std::uint64_t> effectsMadeWith;
     void letKeysGo();
     std::function<bool()> remoteHistoryCancelled;
     void closeSessionStep();

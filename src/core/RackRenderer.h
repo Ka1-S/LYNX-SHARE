@@ -866,6 +866,10 @@ public:
     // the computer (a hardware insert), and one that sounds or moves something
     static bool renewable (const ChannelDef& c) noexcept;
     static bool renewable (const EffectSlot& s) noexcept;
+    // one of those that need not be made anew: reset() does it (asNewAfterReset)
+    static bool resettable (const EffectSlot& s) noexcept { return renewable (s) && s.state.empty() && s.samplePath.empty() && asNewAfterReset (s.kind); }
+    // While its units are in another thread's hands (AudioEngine::resetKeptUnits) a block is silent and touches nothing, not even its events
+    void lendUnits (bool on) noexcept { unitsLent.store (on, std::memory_order_seq_cst); }
 
     ProcessTimes& processTimes() noexcept { return *times; }
     // tests (round 190mx): the value automation slot `slot` had in the last block (NaN: none; the first piece's)
@@ -1771,6 +1775,7 @@ private:
     int cleanKey = 0; // the event of this block (0: none)
     std::atomic<int> cleanDone { 0 };
     std::atomic<bool> startWaits { false }; // (waitForStart)
+    std::atomic<bool> unitsLent { false };  // (lendUnits)
     bool waitSeen = false, justCut = false; // (audio thread)
     std::atomic<std::uint64_t> ran { 0 };   // (blocksRun)
     void cleanStartOfFresh (const RackState& state) noexcept;

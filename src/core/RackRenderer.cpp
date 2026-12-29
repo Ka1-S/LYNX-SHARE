@@ -7383,7 +7383,10 @@ void RackRenderer::process (const RackState* state,
 
     if (state == nullptr || blockCapacity == 0)
         return;
-    if (! buffersFor (*state))
+    const auto lent = unitsLent.load (std::memory_order_seq_cst); // (round 192b: lendUnits)
+    if (lent) [[unlikely]]
+        justCut = justCut || ! std::exchange (waitSeen, true);
+    if (lent || ! buffersFor (*state))
     {
         // (round 191o: this state was taken but not played: the one played before may be freed from here on, and prepare()
         // reads lastState. Never with reserveFor, which the engine and the plugins call before they publish)

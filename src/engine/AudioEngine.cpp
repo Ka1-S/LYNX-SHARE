@@ -74,7 +74,9 @@
 #include <mutex>
 #include <set>
 #include <filesystem>
+#include <bit>
 #include <thread>
+#include <unordered_map>
 #if defined(__GLIBC__)
  #include <malloc.h>
 #endif
@@ -7923,6 +7925,19 @@ void AudioEngine::publishSong()
         const std::scoped_lock l (stretchWorker->lock);
         stretchWorker->queue.endPublish (stretchPublish); // (the renders this build took are let go: the rack holds them)
     }
+    {
+        // (round 192b: what the units that keep it were made with; one that was in the last rack is still that one)
+        std::unordered_map<const Effect*, std::uint64_t> made;
+        const Song& now = played;
+        for (std::size_t t = 0; t < state->effects.size() && t < now.mixer.size(); ++t)
+            for (std::size_t s = 0; s < state->effects[t].size() && s < now.mixer[t].effects.size(); ++s)
+                if (const auto* effect = state->effects[t][s].get(); effect != nullptr && keepsWhatItWasMadeWith (now.mixer[t].effects[s].kind))
+                {
+                    const auto was = effectsMadeWith.find (effect);
+                    made.emplace (effect, was != effectsMadeWith.end() ? was->second : hashOfParams (now.mixer[t].effects[s].params));
+                }
+        effectsMadeWith = std::move (made);
+    }
     lastPublishedShape.effects = state->effects;
     lastPublishedShape.sampleRate = state->sampleRate;
     lastPublishedShape.latencies = state->latencies;
@@ -9895,8 +9910,55 @@ void AudioEngine::markUnitsFresh()
             remoteFreshInstances.insert (now.channels[c].instance.id);
     for (std::size_t t = 0; t < now.mixer.size(); ++t)
         for (const auto& slot : now.mixer[t].effects)
-            if (slot.instance.id != 0 && RackRenderer::renewable (slot))
+            if (slot.instance.id != 0 && RackRenderer::renewable (slot) && ! resetInPlace (t, (std::size_t) (&slot - now.mixer[t].effects.data())))
                 remoteFreshInstances.insert (slot.instance.id);
+}
+
+bool AudioEngine::resetInPlace (std::size_t track, std::size_t slot) const
+{
+    if (externalEffect || track >= lastPublishedShape.effects.size() || slot >= lastPublishedShape.effects[track].size())
+        return false;
+    const auto& s = std::as_const (song).mixer[track].effects[slot];
+    const auto* effect = lastPublishedShape.effects[track][slot].get();
+    const auto& last = lastPublishedShape.song.mixer; // (what the rack plays: without the inserts and slots that are switched off)
+    if (effect == nullptr || ! RackRenderer::resettable (s) || track >= last.size() || slot >= last[track].effects.size() || last[track].effects[slot].instance.id != s.instance.id)
+        return false;
+    if (! keepsWhatItWasMadeWith (s.kind))
+        return true;
+    const auto it = effectsMadeWith.find (effect);
+    return it != effectsMadeWith.end() && it->second == hashOfParams (s.params);
+}
+
+bool AudioEngine::resetKeptUnits (double until)
+{
+    std::vector<Effect*> units;
+    const Song& now = song;
+    for (std::size_t t = 0; t < now.mixer.size(); ++t)
+        for (std::size_t s = 0; s < now.mixer[t].effects.size(); ++s)
+            if (resetInPlace (t, s))
+                units.push_back (lastPublishedShape.effects[t][s].get());
+    if (units.empty())
+        return true;
+    auto& rack = rackProcessor->getRenderer();
+    rack.lendUnits (true);
+    const juce::ScopeGuard back { [&rack] { rack.lendUnits (false); } };
+    // (a block that runs now may have looked before that; then the part rendered ahead, whose thread may be in a block of its own)
+    if (! waitForBlockEnd (until))
+        return false;
+    rackProcessor->haltRenderAhead();
+    const juce::ScopeGuard goOn { [this] { rackProcessor->resumeRenderAhead(); } };
+    std::atomic<std::size_t> next { 0 };
+    const auto work = [&units, &next] {
+        for (auto i = next.fetch_add (1); i < units.size(); i = next.fetch_add (1))
+            units[i]->reset();
+    };
+    std::vector<std::thread> helpers;
+    for (auto n = std::min<std::size_t> ({ units.size() / 16, 3, (std::size_t) std::max (1u, std::thread::hardware_concurrency()) - 1 }); n > 0; --n)
+        helpers.emplace_back (work);
+    work();
+    for (auto& t : helpers)
+        t.join();
+    return true;
 }
 
 // Round 192b: the units a real-time export plays, made while its window is open (prepareBounceUnits). Two ways:
@@ -9942,7 +10004,7 @@ struct AudioEngine::BounceAhead final : juce::Timer
                 todo.emplace_back (-1, (int) c);
         for (std::size_t t = 0; t < now.mixer.size(); ++t)
             for (std::size_t s = 0; s < now.mixer[t].effects.size(); ++s)
-                if (now.mixer[t].effects[s].instance.id != 0 && RackRenderer::renewable (now.mixer[t].effects[s]))
+                if (now.mixer[t].effects[s].instance.id != 0 && RackRenderer::renewable (now.mixer[t].effects[s]) && ! engine.resetInPlace (t, s))
                     todo.emplace_back ((int) t, (int) s);
         startTimer (2);
     }
@@ -9989,6 +10051,11 @@ struct AudioEngine::BounceAhead final : juce::Timer
             rack().waitForStart (true);
             // (a block that runs now may still run units: counted from its end)
             if (! engine.waitForBlockEnd (now + 100.0))
+            {
+                letGo();
+                return;
+            }
+            if (! engine.resetKeptUnits (now + 100.0)) // (those that are not made anew: once, nothing runs from here on)
             {
                 letGo();
                 return;
@@ -10157,6 +10224,13 @@ bool AudioEngine::startBounceFresh (double until)
     letKeysGo();
     midiSync.requestTransportNotesOff();
     rackProcessor->startRenderAheadOver();
+    rack.waitForStart (true);
+    // (those made ahead with the rack held have been reset with it)
+    if ((ahead == nullptr || ! ahead->good() || ahead->way != BounceAhead::Way::held) && ! resetKeptUnits (until))
+    {
+        rack.waitForStart (false);
+        return false;
+    }
     markUnitsFresh();
     if (ahead != nullptr)
     {
@@ -10169,7 +10243,6 @@ bool AudioEngine::startBounceFresh (double until)
                     remoteFreshInstances.erase (id);
         }
     }
-    rack.waitForStart (true);
     bounceStepsForTest[2] = juce::Time::getMillisecondCounterHiRes() - bounceStepsForTest[0];
     if (bounceRestoreMode)
         editSong ([] (Song& s) { s.mode = PlayMode::song; }, false);
