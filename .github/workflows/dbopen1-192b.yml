@@ -1,0 +1,207 @@
+# Throw-away (round 192b), never merge: file dialogs of 0.1.35.1 (red) and of this branch (green), real mouse and keys
+name: A project opens while the Plugin database is written, Windows (192b)
+on:
+  push:
+    branches: ['wip/192b-dbopen1']
+permissions:
+  contents: read
+  actions: read
+env:
+  TAG: v0.1.35.1-beta
+  GH_TOKEN: ${{ github.token }}
+  JUCE_VERSION: 8.0.4
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+jobs:
+  build:
+    name: Build for Linux, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix: { what: [both] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: The checks alone (old), or the typed path as first written (sync)
+        if: matrix.what != 'both'
+        run: |
+          if [ "${{ matrix.what }}" = old ]; then git fetch -q origin wip/192b-oldfiles-throw && git checkout --detach FETCH_HEAD; else git checkout --detach 816a785dd9; fi; git log --oneline -2
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev && break
+            [ $i = 6 ] && exit 1; sleep 30
+          done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-app-ubuntu-24.04-${{ github.sha }}
+          restore-keys: ccache-app-ubuntu-24.04-
+      - name: Build
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLYNX_LTO=OFF
+          cmake --build build --target LYNX -- -j 3
+          cmake --build build --target lynx_tests -- -j 1 # (beside LYNX's largest files it took the runner's memory: three builds lost at the same step)
+          ccache --show-stats || true
+          cp "$(find build -type f -name lynx_tests -perm -u+x | head -1)" build/LYNX_artefacts/Release/
+          tar -C build/LYNX_artefacts/Release -czf LYNX-linux.tar.gz .
+      - name: The Save as window's own checks (round 190ue)
+        if: matrix.what == 'both'
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" timeout 600 build/LYNX_artefacts/Release/LYNX --round190uetest "$PWD/ue.txt" || echo "ended with $?"
+          cat ue.txt; grep -q "^round190ue=OK" ue.txt
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'LYNX-linux-${{ matrix.what }}', retention-days: 5, path: LYNX-linux.tar.gz }
+  core:
+    name: Core suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    env: { CCACHE_DIR: "${{ github.workspace }}/.ccache", CCACHE_MAXSIZE: 1500M, CCACHE_COMPILERCHECK: content }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - run: sudo apt-get install -y -q ccache > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ccache; }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-core-ubuntu-24.04-g++-${{ github.sha }}", restore-keys: "ccache-core-ubuntu-24.04-g++-" }
+      - env: { CXX: ccache g++, LYNX_TEST_JOBS: auto }
+        run: set -o pipefail; ./scripts/build-local.sh 2>&1 | tee "$RUNNER_TEMP/suite.txt"
+      - if: always()
+        run: tail -15 "$RUNNER_TEMP/suite.txt"; grep -nE "FAILED|FAIL " "$RUNNER_TEMP/suite.txt" | head -20 || true
+  selftest:
+    needs: build
+    name: Self-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-both, path: bin }
+      - run: |
+          tar xzf bin/LYNX-linux.tar.gz -C bin
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q xvfb xauth libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          scripts/selftest-ci.sh "$(find "$PWD/bin" -type f -name LYNX -perm -u+x | head -1)" "$PWD"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: selftest, retention-days: 14, path: "*.txt" }
+  downgrade:
+    needs: build
+    name: Database used by this and by 0.1.35.1 in turn
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 8 }
+      - run: git log --oneline -3
+      - uses: actions/download-artifact@v7
+        with: { name: LYNX-linux-both, path: bin }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tar xzf bin/LYNX-linux.tar.gz -C bin
+          gh release download v0.1.35.1-beta -p LYNX-0.1.35.1-beta-linux-x86_64.tar.gz -p SHA256SUMS.txt -D released
+          (cd released && grep 'linux-x86_64.tar.gz$' SHA256SUMS.txt | grep -v Plugins | sha256sum -c - && tar xzf LYNX-*.tar.gz)
+          for i in 1 2 3 4 5; do sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q strace xdotool wmctrl openbox imagemagick xvfb xauth libasound2t64 libjack-jackd2-0 libfontconfig1 libfreetype6 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libgl1 fonts-dejavu-core > apt.log 2>&1 && break; tail -3 apt.log; sleep 20; done
+          curl -fsSL --retry 5 --retry-all-errors -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c - && tar xzf juce.tar.gz
+          VST3_SDK="$PWD/JUCE-$JUCE_VERSION/modules/juce_audio_processors/format_types/VST3_SDK" scripts/ci-test-plugins.sh linux "$PWD/testplugins"
+          python3 tests/round/dbdowngrade192b.py "$(find "$PWD/bin" -type f -name LYNX -perm -u+x | head -1)" "$(find "$PWD/released" -type f -name LYNX -perm -u+x | head -1)" testplugins out
+      - if: ${{ !cancelled() }}
+        run: find out -name '*.trace' -delete || true
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: downgrade, retention-days: 14, path: "out/*.*\nout/*/prof/LYNX/*.txt\nout/*/prof/LYNX/*.xml" }
+  winbuild:
+    name: Build for Windows, ${{ matrix.what }}
+    strategy: { fail-fast: false, matrix: { what: [repair, before] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 8 }
+      - if: matrix.what == 'before' # (the same program with the two repairs out: each new entry by a second file and a rename, and no waiting)
+        run: |
+          sed -i 's/^    if (file.extension() == entryExtension)$/    if (false)/; s/    if (s.holds > 0 \&\& ! s.hurry)/    if (false)/' src/core/PluginDbFolder.cpp
+          git diff --stat && [ "$(git diff | grep -c '^+.*if (false)')" = 2 ]
+      - run: |
+          mkdir -p "$HOME/opt"
+          curl -fsSL --retry 5 --retry-all-errors -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz -C "$HOME/opt" && rm zig.tar.xz
+          curl -fsSL --retry 5 --retry-all-errors -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/opt/juce-$JUCE_VERSION" && tar xzf juce.tar.gz -C "$HOME/opt/juce-$JUCE_VERSION" --strip-components 1 && rm juce.tar.gz
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+      - run: |
+          ulimit -s 1048576 || true
+          export LYNX_WIN_OPT="-O2 -Xclang -O3" LYNX_WIN_LTO=thin
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 scripts/build-windows-zig.sh 2>&1 | tee build.log
+          exit "${PIPESTATUS[0]}"
+      - run: grep -n "fix 682\|re-check" build.log || true
+      - uses: actions/upload-artifact@v7
+        with: { name: 'LYNX-windows-${{ matrix.what }}', retention-days: 7, path: "build-win/*.exe\nbuild-win/*.dll\nbuild-win/*.pdb" }
+  measure:
+    name: Stream open, 0.1.35.1 twice beside this, ${{ matrix.n }}
+    needs: winbuild
+    runs-on: windows-latest
+    timeout-minutes: 170
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with: { name: LYNX-windows-repair, path: new }
+      - uses: actions/download-artifact@v8
+        with: { name: LYNX-windows-before, path: before }
+      - uses: actions/download-artifact@v8
+        with: { name: perfxos-windows-bin, path: pb, run-id: 52195105285, github-token: '${{ github.token }}' }
+      - shell: bash
+        run: |
+          gh release download v0.1.35.1-beta --pattern '*-windows-x64.zip' --pattern SHA256SUMS.txt --dir base-zip
+          (cd base-zip && grep -- '-windows-x64.zip$' SHA256SUMS.txt | sha256sum -c -); 7z x -y -obase base-zip/*.zip > /dev/null
+          echo "BASE_EXE=$(find "$PWD/base" -name LYNX.exe | head -n 1)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/py3" out; printf '#!/bin/sh\nexec python "$@"\n' > "$RUNNER_TEMP/py3/python3"; chmod +x "$RUNNER_TEMP/py3/python3"; export PATH="$RUNNER_TEMP/py3:$PATH"
+          # as round 193r's bisect: a fresh profile each time, the sides in turning order; A and A2 are the same 0.1.35.1; R: this one without the two repairs
+          export LYNX_PAINTBENCH_STEPS=1; sides=(A X A2 R)
+          for n in 1 2 3 4 5 6 7 8 9; do
+            for k in 0 1 2 3; do who=${sides[$(((n + k) % 4))]}
+              case $who in A|A2) exe="$BASE_EXE" ;; X) exe="$PWD/new/LYNX.exe" ;; R) exe="$PWD/before/LYNX.exe" ;; esac
+              PROFILE=ci-windows BLOCKS=" " SCENARIOS="stream synth100" OPENTIME=0 LYNX_APP="$exe" PERFBENCH=pb/perfbench.exe scripts/perf-gate.sh measure "$PWD/work-$who-$n" > "out/$who-$n.log" 2>&1 || true
+              for p in stream synth100; do echo "$who $n $p: $(grep -m1 '^open:' work-$who-$n/paint-$p-1.txt)" | tee -a out/open.txt; cp work-$who-$n/paint-$p-1.txt out/$who-$n-$p.txt || true; done
+            done
+          done
+          python - <<'E'
+          import re, statistics as s, collections
+          d = collections.defaultdict(dict)
+          for l in open("out/open.txt"):
+              m = re.match(r"(\w+) (\d+) (\w+): open: ([\d.]+) ms wall, ([\d.]+)", l)
+              if m: d[m[3], m[1]][int(m[2])] = float(m[4])
+          for p in ("stream", "synth100"):
+              a, a2, x, r = (d[p, k] for k in ("A", "A2", "X", "R"))
+              print(p, {k: round(s.median(v.values()), 1) for k, v in (("A", a), ("A2", a2), ("X", x), ("R", r)) if v})
+              for name, v in (("X", x), ("R", r)):
+                  n = [k for k in v if k in a and k in a2]
+                  print(f"  {name} - A: {s.median(v[k] - a[k] for k in n):+.1f} ms, slower than both 0.1.35.1 in {sum(v[k] > max(a[k], a2[k]) for k in n)} of {len(n)}; A2 - A {s.median(a2[k] - a[k] for k in n):+.1f} ms")
+          E
+          for w in X R; do echo "== $w: the steps of the stream open"; grep -h -E "_ms=|plugin database files" out/$w-5-stream.txt | head -40; grep -h "plugin database files" out/$w-*-stream.txt; done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'open-${{ matrix.n }}', retention-days: 14, path: out/ }
