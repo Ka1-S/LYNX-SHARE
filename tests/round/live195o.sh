@@ -70,16 +70,21 @@ host_start_session() {
     wait_window "$H" '^Start live session$' 10 > /dev/null || { log "FAIL host: no start dialog"; shot "$H" host-nostart > /dev/null; return 1; }
     shot "$H" host-startdialog > /dev/null
     key "$H" ctrl+a; type_text "$H" Hosty
+    local bx="" by="" at
     # Guests may edit: Everything, by mouse: a click opens the list, a click on its second row picks it (the list's rows are
     # 21 px apart under the box in round 195o's pictures); then a click on Start, left of Cancel. Every step leaves a picture
     if [[ -z "${KEEP_DEFAULT_PERMS:-}" ]]; then
-        local bx by at; if at="$(find_text "$H" "Only their own channels" 600 500 800 200)"; then
+        if at="$(find_text "$H" "Only their own channels" 600 500 800 200)"; then
             read -r bx by _ <<< "$at"; click_at "$H" "$bx" "$by"; sleep 0.8; shot "$H" host-perm-open > /dev/null
             click_at "$H" "$bx" $((by + 43)); sleep 0.8; shot "$H" host-perm-picked > /dev/null
         else log "host: no permission box"; fi
     fi
     shot "$H" host-startdialog-named > /dev/null
-    local cx cy; if at="$(find_text "$H" "Cancel" 600 500 800 400)"; then read -r cx cy _ <<< "$at"; log "host: Start at $((cx - 76)),$cy"; click_at "$H" $((cx - 76)) "$cy"; else log "host: no Cancel found, Return"; key "$H" Return; fi
+    # (not Return: on the focused list Return opens it again, 0.1.35.1 too; see the report)
+    local cx cy; if [[ -n "${by:-}" ]] && at="$(OCR_SCALE=3 find_text "$H" "Start" $((bx - 200)) $((by + 60)) 400 70)"; then read -r cx cy _ <<< "$at"
+    elif [[ -n "${by:-}" ]]; then cx=$((bx + 90)); cy=$((by + 91)); log "host: Start not read, at its place under the box"
+    else cx=""; fi
+    if [[ -n "$cx" ]]; then log "host: Start at $cx,$cy"; click_at "$H" "$cx" "$cy"; else log "host: no permission box, Return"; key "$H" Return; fi
     sleep 0.5; shot "$H" host-after-start > /dev/null
     local t0; t0="$(now)"
     wait_window "$H" '^Invite code$' 60 > /dev/null || { log "FAIL host: no invite code"; shot "$H" host-noinvite > /dev/null; return 1; }
