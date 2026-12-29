@@ -322,10 +322,14 @@ def typing_off():
     if x >= 0 and w > 0:
         click(x + w // 2, y + h // 2); time.sleep(0.8)
         say("%s: the typing keyboard switched off by its button at %d,%d" % (who, x + w // 2, y + h // 2))
-    else: # (off the runner's narrow toolbar: Ctrl+T with the keys outside the panels, a click on the hint bar first)
-        click(hintBox[0] + hintBox[2] // 2, hintBox[1] + hintBox[3] // 2); time.sleep(0.5)
+    else: # (off the runner's narrow toolbar: Ctrl+T with the Browser holding the keys, where Ctrl+T is only the global key)
+        bx, by, bw, bh = screen_of(op("ui.find", {"target": "panelmenu:browser"}))
+        if bx < 0:
+            say("%s: neither the typing keyboard button nor the Browser is on the screen" % who)
+            return False
+        click(bx + bw + 40, by + bh // 2); time.sleep(0.5)
         key("t", "ctrl"); time.sleep(0.8)
-        say("%s: the typing keyboard switched off by Ctrl+T after a click on the hint bar (its button is not on the screen)" % who)
+        say("%s: the typing keyboard switched off by Ctrl+T after a click on the Browser's title (its button is not on the screen)" % who)
     return True
 
 
