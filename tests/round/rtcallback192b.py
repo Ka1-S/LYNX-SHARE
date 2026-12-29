@@ -55,7 +55,7 @@ if sys.argv[1] == "--proved":
     sys.exit(0 if ok else 1)
 
 old, new = sys.argv[1:3]
-exports, stacks = defaultdict(list), defaultdict(list)
+exports, stacks, offline = defaultdict(list), defaultdict(list), defaultdict(int)
 for argument in sys.argv[3:]:
     version, probe, rows, *app = argument.split("=")
     calls, seen = recording(probe)
@@ -65,6 +65,9 @@ for argument in sys.argv[3:]:
         m = re.match(r"([\d.]+) \S+ (\{.*\})\s*$", line)
         r = json.loads(m[2]) if m else {}
         if not r.get("seconds") or not r.get("file"):
+            continue
+        if (r.get("real time") or {}).get("on") is False:  # (the check's own switch is pressed in a LYNX's first round only: the later ones are offline exports)
+            offline[version] += 1
             continue
         end = float(m[1])
         whole = [c for c in calls if end - r["seconds"] <= c[0] <= end]
@@ -90,6 +93,8 @@ for version, them in stacks.items():
         print(f"{version}: {kind}, {times} times since the start: {' < '.join(names[:12])}")
 if not exports[old] or not exports[new]:
     sys.exit("rtcallback192b: no exports to compare")
+if offline:
+    print(f"left out, not in real time: {dict(offline)}")
 bad = []
 CPU = ("middle us", "95 % us", "99.9 % us")
 twin = exports.get(old + "2")
