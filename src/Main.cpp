@@ -11248,6 +11248,7 @@ public:
             if (startupTrace.eachStep)
                 startupTrace.mark (step);
             lynx::crashguard::setSessionInfo ("closing", juce::String (step).fromFirstOccurrenceOf ("quit: ", false, false).toStdString()); // (round 192a)
+            lynx::crashguard::heartbeat(); // (no messages run any more, so no timer gives it: each step has the hang watch's 2 s for itself)
         };
         quitMark ("quit: starts");
         // round 192a: the windows go first, then LYNX ends in peace: its settings files, a plugin that writes its own, a project still
@@ -11289,7 +11290,8 @@ public:
         quitMark ("quit: engine deleted");
         // separate-process plugins end on threads of their own (issue #159): a moment for them, never the 10 s a dead
         // child's pipe can take
-        lynx::finishSandboxTeardowns (2000);
+        for (int i = 0; i < 10 && ! lynx::finishSandboxTeardowns (200); ++i)
+            lynx::crashguard::heartbeat(); // (round 192a: 2 s are the hang watch's own limit)
         // CLAP plugins whose instance another thread deleted while this one was busy: deactivated and destroyed now
         lynx::ClapPluginFormat::finishPendingTeardowns();
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -11316,11 +11318,13 @@ public:
         // (round 197a: nor while a Linux system check still reads PipeWire after the quit's wait: it would run in a process whose
         // static data is gone)
         // (round 197c: nor while a cloud copy's request is still under way after the quit's 2 s)
+        // (round 192a: and without a plugin when the disk has not taken the settings by now, one that is gone never will: ~LaterWriter
+        // waited for it for good, and LYNX stayed as a process without a window)
         if (sandboxChild || lynx::PluginHost::pluginsWereLoaded() || lynx::JsfxDisplay::leftBehind() > 0 || lynx::linuxSystemChecksLeft() > 0
-            || lynx::cloud::leftBehind())
+            || lynx::cloud::leftBehind() || ! settingsWritten)
         {
-            if (! settingsWritten) // (round 192a; without such a plugin LYNX waits for them, ~LaterWriter)
-                lynx::safewrite::LaterWriter::get().leaveUnfinished();
+            if (! settingsWritten)
+                lynx::safewrite::LaterWriter::get().leaveUnfinished (2000);
             lynx::crashguard::exitNow (getApplicationReturnValue());
         }
     }
@@ -30301,6 +30305,7 @@ private:
 #include "Dead192bCheck.inc" // round 192b: three sessions that ended without closing (part of stab190rp)
 #include "Qa190rbCheck.inc" // round 190rb: the 0.1.32 quality round's crash / memory fixes, checked
 #include "Backup192b.inc" // round 192b: the timed backup, off the window's thread, and what it never deletes
+#include "QuitWins192a.inc" // round 192a: a quit that waits for the save is not replaced by another request
 #include "Stab190rpCheck.inc" // round 190rp: 0.1.32 Q4 stability (recovery box, device lost, recovery round trip, sample 0)
 #include "CrashWindow192aCheck.inc" // round 192a: what the "closed unexpectedly" window says of made-up sessions
 #include "Iox190rmCheck.inc" // round 190rm: the 0.1.32 import / export sweep (--convert190rm)

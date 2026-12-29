@@ -28,11 +28,14 @@ for who in base head; do
     # (both marks: the session's folder and session-running-<pid>.txt in the settings folder, which makes the next start say
     # "did not close properly"; 192a)
     left="$(find "$HOME197A" \( -path '*/sessions/*' -o -name 'session-running-*' \) -type f 2> /dev/null | head -n 3 | paste -sd' ')"
+    hangs="$(find "$HOME197A/profile" -name 'hang *.txt' -type f 2> /dev/null | head -n 3 | sed 's#.*/##' | paste -sd' ')" # (round 192a: a wait of the quit is no frozen LYNX)
+    echo "$who quitorder: 'not responding' files: ${hangs:-none}"
     echo "$who quitorder: window gone after ${gone:-never} ms; exit $rc after $ended ms; ${waited:-no wait line}; session markers left: ${left:-none}"
     if [[ $who == head ]]; then
         [[ -n "$gone" ]] && ((gone <= 100)) || { echo "FAIL head quitorder: the window was not gone within 100 ms (${gone:-never})"; bad=1; }
         [[ "$rc" == 0 ]] || { echo "FAIL head quitorder: exit $rc"; bad=1; }
         [[ "$waited" == *"still reading"* ]] || { echo "FAIL head quitorder: the quit did not meet a reader still at work (the row proved nothing)"; bad=1; }
+        [[ -z "$hangs" ]] || { echo "FAIL head quitorder: LYNX noted itself as not responding while it closed: $hangs"; bad=1; }
         [[ -z "$left" ]] || { echo "FAIL head quitorder: an unclean session was left: $left"; bad=1; }
     fi
 done

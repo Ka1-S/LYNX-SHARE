@@ -16225,7 +16225,7 @@ countries: tw hk mo
 # round 192a: LYNX was closed while its project is still being written to a slow disk
 "Saving {0} to disk..." = "正在將 {0} 儲存到磁碟..."
 "Show details" = "顯示詳細資訊"
-"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "磁碟回應緩慢。檔案寫入完成後，LYNX SHARE 會自行關閉（目前已用 {0} 秒）。"
+"The disk is slow to answer. LYNX SHARE closes by itself once the disk has taken the file ({0} s so far)." = "磁碟回應緩慢。磁碟接收檔案後，LYNX SHARE 會自行關閉（目前已用 {0} 秒）。"
 
 # --- an export that cannot be stopped (round 192b)
 "{0} isn't answering, so this can't be stopped." = "{0} 沒有回應，因此無法停止。"

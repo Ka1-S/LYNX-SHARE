@@ -10,6 +10,7 @@
 #include "ui/Theme.h"
 #include "ui/WindowHints.h"
 #include "ui/WindowOwner.h"
+#include "platform/CrashGuard.h"
 
 #include <atomic>
 #include <cstdio>
@@ -400,7 +401,10 @@ void waitForLinuxSystemChecks (int maxMs)
 {
     int waited = 0;
     for (; checksReading.load() > 0 && waited < maxMs; waited += 20)
+    {
+        crashguard::heartbeat(); // (round 192a: this wait has an end, LYNX is not frozen: no "not responding" file)
         juce::Thread::sleep (20);
+    }
     if (waited > 0) // (the round's quit row reads this line)
         std::fprintf (stderr, "LYNX: the quit waited %d ms for a Linux system check (%s)\n", waited, checksReading.load() > 0 ? "still reading" : "done");
 }

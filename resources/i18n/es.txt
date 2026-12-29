@@ -16225,7 +16225,7 @@ countries: es mx ar co cl pe ve
 # round 192a: LYNX was closed while its project is still being written to a slow disk
 "Saving {0} to disk..." = "Guardando {0} en el disco..."
 "Show details" = "Mostrar detalles"
-"The disk is slow to answer. LYNX SHARE closes by itself once the file is written ({0} s so far)." = "El disco responde despacio. LYNX SHARE se cierra solo en cuanto el archivo está escrito ({0} s hasta ahora)."
+"The disk is slow to answer. LYNX SHARE closes by itself once the disk has taken the file ({0} s so far)." = "El disco responde despacio. LYNX SHARE se cierra solo en cuanto el disco haya aceptado el archivo ({0} s hasta ahora)."
 
 # --- an export that cannot be stopped (round 192b)
 "{0} isn't answering, so this can't be stopped." = "{0} no responde, así que esto no se puede detener."
