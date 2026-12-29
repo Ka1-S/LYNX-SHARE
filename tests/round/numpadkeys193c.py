@@ -254,11 +254,18 @@ if not windows:
 if not numlock_on():
     key("Num_Lock"); time.sleep(0.4)
 say("%s: Num Lock %s, layout %s" % (who, "on" if numlock_on() else "OFF (could not switch it on)", layout if not windows else "Windows (US)"))
+op("ui.show", {"panel": "playlist"}); time.sleep(1.5)
+save_png(os.path.join(out, "start.png"), grab(wx, wy, ww, wh))
 header = screen_of(op("ui.find", {"target": "text:Playlist"}))
-if header[0] < 0:
-    say("%s: the Playlist's header is not on the screen" % who)
-    finish(2)
-hx, hy = header[0] + header[2] // 2, header[1] + header[3] // 2
+if header[0] >= 0:
+    hx, hy = header[0] + header[2] // 2, header[1] + header[3] // 2
+else: # (the Playlist's title without its name shown: right of its Window options button, on the title strip)
+    menu = screen_of(op("ui.find", {"target": "panelmenu:playlist"}))
+    if menu[0] < 0:
+        say("%s: neither the Playlist's header nor its Window options button is on the screen (start.png)" % who)
+        finish(2)
+    hx, hy = menu[0] + menu[2] + 40, menu[1] + menu[3] // 2
+say("%s: the Playlist gets the keys by a click at %d,%d" % (who, hx, hy))
 
 
 def focus_playlist():
