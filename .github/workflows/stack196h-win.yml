@@ -1,0 +1,105 @@
+# Round 196h, throwaway branch only: the stacked head (Q52 + Q12 + Q18) built as windows-selftest.yml builds it, release.yml's
+# Windows self-test on it (no LYNX_TEST_MODE, a fresh profile), and Q18's Surge XT row again (tools/winplace196h.py).
+name: Stack 196h Windows
+on:
+  push:
+    branches: ['ci-win/196h-stack**']
+permissions:
+  contents: read
+  actions: read
+env:
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - name: Zig and JUCE (checksums verified)
+        run: |
+          mkdir -p "$HOME/opt"
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz -C "$HOME/opt" && rm zig.tar.xz
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/opt/juce-$JUCE_VERSION" && tar xzf juce.tar.gz -C "$HOME/opt/juce-$JUCE_VERSION" --strip-components 1 && rm juce.tar.gz
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+      - name: Build
+        run: |
+          ulimit -s 1048576 || true
+          export LYNX_WIN_OPT="-O2 -Xclang -O3" LYNX_WIN_LTO=thin
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 scripts/build-windows-zig.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LYNX-selftest-bin
+          retention-days: 5
+          if-no-files-found: error
+          path: |
+            build-win/LYNX.exe
+            build-win/lynx-asio.dll
+  selftest:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LYNX-selftest-bin
+          path: bin
+      - name: Self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process bin\LYNX.exe -ArgumentList '--selftest', "$PWD\selftest.txt", "$PWD\selftest-demo.lynx" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^result=OK' -Quiet)) { throw "self-test failed (exit $($p.ExitCode))" }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: selftest-report
+          retention-days: 7
+          path: selftest.txt
+  place:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [new]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Plug-ins
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52090132580 -R "$GITHUB_REPOSITORY" -n hostkeys-plugins -D plugins
+          curl -fsSL -o surge.zip https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/surge-xt-win64-1.3.4-portable-install.zip
+          sha256sum surge.zip
+          mkdir surge && cd surge && python -m zipfile -e ../surge.zip . && cd ..
+          find surge -maxdepth 4 | head -40
+          mv surge plugins/surge  # (whole: the plug-in finds its data beside it)
+          find plugins -maxdepth 4 -name '*.vst3' 
+      - uses: actions/download-artifact@v4
+        with:
+          name: LYNX-selftest-bin
+          path: app
+      - name: Window places
+        shell: bash
+        run: python tools/winplace196h.py --app "$(find app -name LYNX.exe | head -1)" --plugins plugins --names "Surge XT,LYNX Keys Leaves" --out place-out --tag ${{ matrix.build }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: place-${{ matrix.build }}
+          retention-days: 7
+          path: |
+            place-out/*.json
+            place-out/*/*.png
