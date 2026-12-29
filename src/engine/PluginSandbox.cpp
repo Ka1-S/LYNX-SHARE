@@ -30,6 +30,7 @@
 #include "engine/PluginHost.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
+#include "ui/NativeChild.h"
 #include "ui/WindowOwner.h"
 
 #include "core/PeArch.h"
@@ -1855,7 +1856,19 @@ public:
 private:
     // LYNX's main window (HWND, X11 Window id): the child's window is kept above it, not above every program. (Not the
     // plugin window holding this stand-in: Windows destroys an owned window with its owner, even in another process.)
-    juce::int64 ownerHandle() { return (juce::int64) (juce::pointer_sized_int) mainWindowHandle(); }
+    // Round 196h (192d's look at the pictures, 0.1.35.1 too): on Linux the child's window, transient for the main window as
+    // this stand-in's window is, opened under the stand-in, its top covered. There it is transient for the stand-in's own
+    // window, which the window manager keeps it above (the child's window goes when the stand-in does: hideEditor). A stand-in
+    // docked in the main window has no window of its own: the main window then.
+    juce::int64 ownerHandle()
+    {
+       #if JUCE_LINUX || JUCE_BSD
+        if (auto* top = getTopLevelComponent(); top != nullptr && top->isOnDesktop() && ! nativechild::isAttached (*top))
+            if (auto* peer = top->getPeer())
+                return (juce::int64) (juce::pointer_sized_int) peer->getNativeHandle();
+       #endif
+        return (juce::int64) (juce::pointer_sized_int) mainWindowHandle();
+    }
 
     // A LYNX dialog (Save changes?, Export...) is open: the child's window floats above LYNX's windows while LYNX is
     // active, so it would cover the dialog. Popup menus are modal too, but aren't TopLevelWindows: they don't hide it.

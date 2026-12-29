@@ -796,6 +796,16 @@ void SandboxSlot::handle (const juce::ValueTree& message)
                     window->setResizable (ed->isResizable(), false);
             }
             window->centreWithSize (window->getWidth(), window->getHeight());
+            // Round 196h: all of it on its screen's work area, room kept for the title bar the window manager adds (moved, never
+            // sized: a larger one keeps its top-left corner in)
+            if (const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (window->getBounds()))
+            {
+                const auto area = display->userArea.withTrimmedTop (40);
+                auto b = window->getBounds();
+                b.setPosition (juce::jmax (area.getX(), juce::jmin (b.getX(), area.getRight() - b.getWidth())),
+                               juce::jmax (area.getY(), juce::jmin (b.getY(), area.getBottom() - b.getHeight())));
+                window->setTopLeftPosition (b.getPosition());
+            }
         }
         if (! window->isOnDesktop())
             window->addToDesktop(); // (the native window exists before it is shown: its owner is set first)
