@@ -472,7 +472,7 @@ struct ViewSizeTest final : juce::Timer
               + juce::String (view.holderWidth) + "x" + juce::String (view.holderHeight) + (fills ? ", which it fills, " : ", which it does NOT fill, ") + juce::String (shown) + " px of it on the screen; " + (sameSize ? juce::String() : "the first format's window opened " + juce::String (first.first) + "x" + juce::String (first.second) + "; ") + juce::String (before.all)
               + " sizes changed (at most " + juce::String (before.most) + " of one window), " + juce::String (after.all) + " in the second after that"
               + (kept ? "" : "; a window of one size was PULLED")
-              + (before.most > handful ? "; the window that changed most: " + juce::String (sizes.mostChanged()) : juce::String()) // (round 193b: which one, and how)
+              + (good ? juce::String() : "; the window that changed most: " + juce::String (sizes.mostChanged())) // (round 193b: which one, and how)
               + (limits.isEmpty() ? juce::String() : "; the window manager may not resize it as it should: " + limits));
     }
     void finish()
