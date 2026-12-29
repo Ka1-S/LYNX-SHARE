@@ -71,13 +71,7 @@ m = ui_monkey.Monkey(ui_monkey.parse())
 (m.profile / "LYNX").mkdir(parents=True, exist_ok=True)
 (m.profile / "LYNX/audio-device.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<DEVICESETUP deviceType="JACK" audioOutputDeviceName="system"'
                                                  ' audioInputDeviceName="system" audioDeviceRate="48000.0" audioDeviceBufferSize="512"/>\n')
-if not m.start(""):
-    sys.exit("exportstart192b: LYNX did not start")
 disc = m.profile / "control/connection.json"
-m.call("ui.welcome", {"choice": "skip"})
-time.sleep(2)
-m.call("ui.open", {"file": str(project)})
-time.sleep(10)
 
 
 def edit(op, args):
@@ -105,15 +99,36 @@ def memory(what):
 
 
 mixer = json.loads(project.read_text())["mixer"]
-free = max((t for t in range(1, len(mixer)) if not mixer[t].get("effects")), default=len(mixer))
-h = (m.call("effect.catalog", {"query": "Hardware insert"}) or {}).get("effects", [])
-print(f"{label}: hardware insert on insert {free}: {json.dumps(edit('effect.load', {'mixerIndex': free, 'effectId': h[0]['effectId']}))[:160]}", flush=True)
-time.sleep(3)
-main = next(i for i, t in windows().items() if "LYNX SHARE" in t)
+free = min(range(len(mixer) - 1, 0, -1), key=lambda t: len(mixer[t].get("effects") or []))  # (the insert with the fewest effects: a big song has none without)
+
+
+def begin():
+    """a LYNX of its own for each round, with the project open and a hardware insert in it (0.1.35.1 crashes after its first cancelled real-time export); its main window"""
+    if m.alive():
+        m.proc.kill()
+        m.proc.wait(20)
+    disc.unlink(missing_ok=True)
+    if not m.start(""):
+        raise RuntimeError("LYNX did not start")
+    m.call("ui.welcome", {"choice": "skip"})
+    time.sleep(2)
+    press("text:Don't send") if control("text:Don't send") else None
+    press("text:Ignore") if control("text:Ignore") else None
+    m.call("ui.open", {"file": str(project)})
+    time.sleep(10)
+    h = (m.call("effect.catalog", {"query": "Hardware insert"}) or {}).get("effects", [])
+    done = edit("effect.load", {"mixerIndex": free, "effectId": h[0]["effectId"]})
+    if not (isinstance(done, dict) and done.get("loaded")):
+        raise RuntimeError(f"no hardware insert on insert {free}: {json.dumps(done)[:160]}")
+    time.sleep(3)
+    return next(i for i, t in windows().items() if "LYNX SHARE" in t)
+
+
 results = []
 for n in range(1, rounds + 1):  # (--rounds 0: only LYNX's end below)
     r, quick = {"round": n, "playing before": n % 2 == 0}, n % 3 == 0
     try:
+        main = begin()
         sh("xdotool", "windowactivate", "--sync", main)
         c, k = control("panelmenu:playlist"), (m.call("ui.window") or {}).get("scale", 1.0) or 1.0
         sh("xdotool", "mousemove", int((c["screen"]["x"] + c["screen"]["width"] / 2 + 45) * k), int((c["screen"]["y"] + c["screen"]["height"] / 2) * k), "click", 1)
@@ -175,16 +190,7 @@ import signal  # noqa: E402
 for how in ("quit", "log-out"):
     r = {"round": how}
     try:
-        if not m.alive():
-            disc.unlink(missing_ok=True)
-            if not m.start(""):
-                raise RuntimeError("LYNX did not start again")
-            m.call("ui.welcome", {"choice": "skip"})
-            m.call("ui.open", {"file": str(project)})
-            time.sleep(10)
-            edit("effect.load", {"mixerIndex": free, "effectId": h[0]["effectId"]})
-            time.sleep(3)
-        main = next(i for i, t in windows().items() if "LYNX SHARE" in t)
+        main = begin()
         sh("xdotool", "windowactivate", "--sync", main)
         c, k = control("panelmenu:playlist"), (m.call("ui.window") or {}).get("scale", 1.0) or 1.0
         sh("xdotool", "mousemove", int((c["screen"]["x"] + c["screen"]["width"] / 2 + 45) * k), int((c["screen"]["y"] + c["screen"]["height"] / 2) * k), "click", 1)
