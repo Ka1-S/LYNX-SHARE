@@ -861,10 +861,15 @@ juce::String AudioEngine::deviceLostSelfTest()
         engine.setRecordOptions (options);
         engine.setInsertArmed (1, true);
         const auto channelsBefore = engine.getSong().channels.size();
-        engine.play();
+        // (as round 190ub's recording: stopped, recording on, the files open, then Play)
+        engine.stop();
+        run (200, {});
         engine.setRecording (true);
-        run (300, {});
-        expect (engine.isRecording() && engine.takeCount > 0, "(9) the recording did not start a take (" + engine.recordingError + ")");
+        run (100, {});
+        engine.startPlayback();
+        run (600, {});
+        expect (engine.isRecording() && engine.takeCount > 0, "(9) the recording did not start a take (" + engine.recordingError + ", "
+                                                                + juce::String (engine.takeCount) + " takes)");
         expect (run (15000, [&] { return ! restless.isEmpty(); }), "(9) the device was not closed as restless");
         expect (! engine.isRecording() && ! engine.transport.playing.load(), "(9) still recording / playing after the device was closed as restless");
         // the take is kept: its clip's file is there, closed and readable, with what was recorded
