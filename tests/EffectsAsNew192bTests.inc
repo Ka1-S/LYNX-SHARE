@@ -27,6 +27,7 @@ const std::vector<NotYet>& notYet()
         { EffectKind::fruityLimiter, "plays the next sound differently" },
         { EffectKind::fruityWaveShaper, "plays the next sound differently" },
         { EffectKind::reeverb2, "plays the next sound differently" },
+        { EffectKind::reeverb1, "silence is 3e-30 apart (Reeverb2.cpp, the engine both share)" },
         { EffectKind::stereoShaper, "gives out something a new one does not" },
         { EffectKind::stereoEnhancer, "gives out something a new one does not" },
         { EffectKind::transientProcessor, "gives out something a new one does not" },
@@ -63,7 +64,7 @@ const std::vector<NotYet>& notYet()
     return list;
 }
 
-void play (Effect& effect, const EffectParams& params, unsigned seed, double seconds, double bpm, std::vector<float>* kept)
+void play (Effect& effect, const EffectParams& params, unsigned seed, double seconds, double bpm, std::vector<float>* kept, bool silence = false)
 {
     std::mt19937 random (seed);
     std::uniform_real_distribution<float> noise (-0.7f, 0.7f);
@@ -73,7 +74,7 @@ void play (Effect& effect, const EffectParams& params, unsigned seed, double sec
     for (int b = 0; at < all; ++b)
     {
         const auto n = kept != nullptr ? 512 : b % 5 == 4 ? 37 : b % 7 == 3 ? 200 : 512;
-        const auto sounds = (b / 20) % 3 != 2, side = (b / 8) % 2 != 0;
+        const auto sounds = ! silence && (b / 20) % 3 != 2, side = ! silence && (b / 8) % 2 != 0;
         for (int i = 0; i < n; ++i)
         {
             l[(std::size_t) i] = sounds ? noise (random) : 0.0f;
@@ -81,9 +82,9 @@ void play (Effect& effect, const EffectParams& params, unsigned seed, double sec
             sideL[(std::size_t) i] = side ? noise (random) : 0.0f;
             sideR[(std::size_t) i] = sideL[(std::size_t) i] * 0.5f;
         }
-        if (b % 30 == 5)
+        if (! silence && b % 30 == 5)
             effect.midiNote (60 + b % 12, 100, 0);
-        if (b % 30 == 20)
+        if (! silence && b % 30 == 20)
             effect.midiNote (60 + (b - 15) % 12, 0, 0);
         effect.setPlaying (true);
         effect.setSongPosition ((double) at / 48000.0 * bpm / 60.0 * (double) ppq);
@@ -101,8 +102,8 @@ void play (Effect& effect, const EffectParams& params, unsigned seed, double sec
 // how many of the 20 settings differ, "own" and "moved", and by how much at most; `alike`: two new units played the same each time
 struct Found
 {
-    int own = 0, moved = 0;
-    double most = 0.0;
+    int own = 0, moved = 0, silent = 0;
+    double most = 0.0, left = 0.0; // (`silent`, `left`: with silence going in afterwards)
     bool alike = true, made = false;
 };
 
@@ -158,6 +159,20 @@ Found look (EffectKind kind)
         };
         found.own += differs (afterOwn);
         found.moved += differs (afterMoved);
+        // nothing of the old sound: with silence going in, it gives out what a new one does (its own hiss, or nothing)
+        const auto d = make(), e = make();
+        std::vector<float> quiet, afterSound;
+        play (*d, own, 0, 0.6, 128.0, &quiet, true);
+        play (*e, other, 1 + set, 0.3, 97.0, nullptr);
+        play (*e, own, 50 + set, 0.4, 140.0, nullptr);
+        e->reset();
+        play (*e, own, 0, 0.6, 128.0, &afterSound, true);
+        if (! same (quiet, afterSound))
+        {
+            ++found.silent;
+            for (std::size_t i = 0; i < quiet.size(); ++i)
+                found.left = std::max (found.left, (double) std::abs (quiet[i] - afterSound[i]));
+        }
     }
     return found;
 }
@@ -183,10 +198,10 @@ void part (int which)
         if (! found.alike)
             std::printf ("  %s (kind %d): two new units play differently, so nothing is told\n", name.c_str(), k);
         CHECK (found.alike);
-        const auto right = found.own == 0 && found.moved == 0;
+        const auto right = found.own == 0 && found.moved == 0 && found.silent == 0;
         if (! right || known)
-            std::printf ("  %s (kind %d): after reset() unlike a new one with %d of 20 settings, with others before %d of 20, at most %.1e%s%s\n", name.c_str(), k, found.own, found.moved,
-                         found.most, ! known ? "" : right ? "; as new now, take it out of the list; it said: " : "; in the list: ", known ? listed->why : "");
+            std::printf ("  %s (kind %d): after reset() unlike a new one with %d of 20 settings, with others before %d of 20, at most %.1e, in silence %d of 20, at most %.1e%s%s\n", name.c_str(), k, found.own, found.moved,
+                         found.most, found.silent, found.left, ! known ? "" : right ? "; as new now, take it out of the list; it said: " : "; in the list: ", known ? listed->why : "");
         CHECK (right || known);
     }
     CHECK (looked > 30);
