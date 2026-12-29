@@ -133,6 +133,22 @@
                     const auto i1 = instructions.now();
                     ms[pass] = juce::Time::getMillisecondCounterHiRes() - w0;
                     instr[pass] = i0 >= 0 && i1 >= i0 ? i1 - i0 : -1;
+                    if (pass == 0) // (round 192c: the page's own size and the room on the screen: scripts/page_sizes.py says how large each page is drawn)
+                        for (auto* c : shownWindows())
+                            if (const auto* keeps = dynamic_cast<KeepsProportion*> (c); keeps != nullptr && before.count (c) == 0)
+                            {
+                                const auto page = keeps->proportionPage();
+                                juce::BorderSize<int> border, frame;
+                                if (auto* w = dynamic_cast<juce::ResizableWindow*> (c))
+                                    border = w->getContentComponentBorder();
+                                if (auto* peer = c->getPeer())
+                                    if (const auto size = peer->getFrameSizeIfPresent())
+                                        frame = *size;
+                                const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (c->getBounds());
+                                const auto room = display != nullptr ? frame.subtractedFrom (display->userArea) : juce::Rectangle<int>();
+                                tsv << "# page\t" << name.replaceCharacters ("\t\n", "  ") << "\t" << page.width << "\t" << page.height << "\t" << border.getLeftAndRight() << "\t"
+                                    << border.getTopAndBottom() + page.fixedHeight << "\t" << room.getWidth() << "\t" << room.getHeight() << "\n";
+                            }
                     if (pass == 0)
                     {
                         // the picture and its hash: the window once its opening animation ended (the first frame's paint cost kept)

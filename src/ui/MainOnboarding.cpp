@@ -86,6 +86,12 @@ void MainComponent::setOnboardingForSnapshot (bool on)
 }
 
 // --- the welcome card ---------------------------------------------------------------------------------------------------
+void MainComponent::deferWelcomeCard()
+{
+    onboard.pending = true; // (the next start shows the card, as after a card left unanswered; not the old wizard)
+    saveOnboarding();
+}
+
 void MainComponent::showWelcomeCard (bool firstRun, bool reask)
 {
     if (setupOverlay != nullptr)

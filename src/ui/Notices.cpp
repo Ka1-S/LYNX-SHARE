@@ -116,7 +116,7 @@ public:
             r.removeFromTop (3);
             g.setColour (textSecondary);
             g.setFont (theme::font (theme::type::small));
-            g.drawFittedText (notice.detail, r.removeFromTop (textHeight (notice.detail, g.getCurrentFont())), juce::Justification::topLeft, 3, 1.0f);
+            g.drawFittedText (notice.detail, r.removeFromTop (textHeight (notice.detail, g.getCurrentFont())), juce::Justification::topLeft, 8, 1.0f); // (issue #441: 8 lines, a folder's path in it)
         }
     }
 
@@ -495,13 +495,16 @@ juce::String wikiUrl (const juce::String& page)
     return "https://lynx-share.com/wiki/" + page + "/";
 }
 
-Notice interfaceSizeNotice (int percent, std::function<void()> use)
+Notice interfaceSizeNotice (int percent, std::function<void()> use) { return interfaceSizeNotice (percent, 0, std::move (use)); }
+
+Notice interfaceSizeNotice (int percent, int desktopPercent, std::function<void()> use)
 {
     Notice n;
     n.kind = Notice::Kind::info;
     n.id = "ui.scaleHint";
-    n.text = percent > 100 ? tr ("A high-resolution screen: Interface size {0} % may read better", { juce::String (percent) })
-                           : tr ("A small screen: Interface size {0} % shows more", { juce::String (percent) });
+    n.text = desktopPercent > 0 ? tr ("Your desktop is set to {0} %: Interface size {1} % matches it", { juce::String (desktopPercent), juce::String (percent) })
+           : percent > 100      ? tr ("A high-resolution screen: Interface size {0} % may read better", { juce::String (percent) })
+                                : tr ("A small screen: Interface size {0} % shows more", { juce::String (percent) });
     n.detail = tr ("Change it any time in Settings › General › Interface size.");
     n.actionText = tr ("Use {0} %", { juce::String (percent) });
     n.holdMs = 15000;

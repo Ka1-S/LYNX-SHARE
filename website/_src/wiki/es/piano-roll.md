@@ -87,7 +87,7 @@ Un paso es el ajuste principal de la barra de herramientas, como en FL Studio. E
 
 ### Lo que aún no está
 
-- No se puede introducir un silencio. Las teclas del teclado numérico de FL Studio que saltan un paso o retroceden uno todavía no están en LYNX SHARE. Para dejar un hueco, desactiva step edit, haz clic en la regla para mover la posición y vuelve a activarlo.
+- Para introducir un silencio, pulsa `Numpad *`: salta un paso. `Numpad /` retrocede un paso. Como en FL Studio, ambas funcionan con el transporte detenido.
 - No hay teclas para la duración de la nota ni para ligaduras. Cambia la duración de una nota después, en el Piano Roll.
 
 Consulta también [Grabar notas](/wiki/recording/#recording-notes).

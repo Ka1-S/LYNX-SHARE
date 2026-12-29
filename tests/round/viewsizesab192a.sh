@@ -7,6 +7,6 @@ export LV2_INCLUDE=/usr/include ONLY=sizes TMO=400 VST3_SDK="$TMPDIR/juce/module
 curl -fsSL -o "$TMPDIR/juce.tar.gz" https://github.com/juce-framework/JUCE/archive/refs/tags/8.0.4.tar.gz
 echo "0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005  $TMPDIR/juce.tar.gz" | sha256sum -c - || exit 2
 mkdir -p "$TMPDIR/juce" && tar -C "$TMPDIR/juce" --strip-components 1 -xzf "$TMPDIR/juce.tar.gz"
-KINDS=0 LYNX_FIX662=0 scripts/lv2-window-gate.sh "$APP" "$OUT/only661" 75; a=$?
-KINDS=0 LYNX_FIX661=0 LYNX_FIX662=0 scripts/lv2-window-gate.sh "$APP" "$OUT/neither" 65; b=$?
+KINDS=0 LYNX_TEST_MODE=1 LYNX_FIX662=0 scripts/lv2-window-gate.sh "$APP" "$OUT/only661" 75; a=$?
+KINDS=0 LYNX_TEST_MODE=1 LYNX_FIX661=0 LYNX_FIX662=0 scripts/lv2-window-gate.sh "$APP" "$OUT/neither" 65; b=$?
 [ $a = 1 ] && [ $b = 1 ]

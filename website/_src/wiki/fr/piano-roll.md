@@ -87,7 +87,7 @@ Un pas est le magnétisme principal de la barre d'outils, comme dans FL Studio. 
 
 ### Ce qui n'existe pas encore
 
-- Vous ne pouvez pas saisir de silence. Les touches du pavé numérique de FL Studio qui sautent un pas ou reculent d'un pas ne sont pas encore dans LYNX SHARE. Pour laisser un trou, désactivez le step edit, cliquez sur la règle pour déplacer la position, et réactivez-le.
+- Pour saisir un silence, appuyez sur `Numpad *` : il saute un pas. `Numpad /` recule d'un pas. Comme dans FL Studio, les deux fonctionnent transport arrêté.
 - Il n'y a pas de touches pour la durée des notes ni pour les liaisons. Changez la durée d'une note ensuite dans le Piano Roll.
 
 Voir aussi [Enregistrer des notes](/wiki/recording/#recording-notes).

@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona Ogólne okna Ustawienia, z kartami stron na górze](/assets/img/wiki/settings-general.webp)
 
-Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX, Projekt i Info. Pierwszych sześć należy do programu. Projekt i Info należą do otwartego projektu i są z nim zapisywane. Każda strona ma własną pozycję na górze menu `Opcje`.
+Okno Ustawienia ma dziewięć stron: MIDI, Audio, Ogólne, Pliki, Motyw, Projekt i Info w kolejności z FL Studio, a potem własne strony Ableton Link i Dodatki LYNX. Wersja z Downloaderem ma też stronę Downloader. Projekt i Info należą do otwartego projektu i są z nim zapisywane; pozostałe strony należą do programu. Każda strona ma własną pozycję na górze menu `Opcje`.
 
 ## Zmień ustawienie
 

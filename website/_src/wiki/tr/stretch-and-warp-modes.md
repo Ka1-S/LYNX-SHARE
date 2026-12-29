@@ -9,10 +9,10 @@ Bir sample'ı pitch'ini değiştirmeden başka bir tempoda çalmak için LYNX SH
 | Nerede | Hangi modları listeler |
 |---|---|
 | Channel settings penceresi, `Zaman esnetme` bölümü, `Mod` kutusu | `Yeniden örnekle`, `Genel`, `Davullar / transient'ler`, `Vokal / mono`, `Vuruş`, `Tonlar`, `Doku`, `Karmaşık` |
-| [Clip-launch düzeninde](/wiki/layouts/) bir ses klibinin klip görünümü, warp modu kutusu | `Vuruş`, `Tonlar`, `Doku`, `Re-Pitch`, `Karmaşık`, `Complex Pro`, bir çizginin altında ise `Genel`, `Davullar / transient'ler`, `Vokal / mono` |
+| [Klip başlatma iş akışında](/wiki/layouts/) bir ses klibinin klip görünümü, warp modu kutusu | `Vuruş`, `Tonlar`, `Doku`, `Re-Pitch`, `Karmaşık`, `Complex Pro`, bir çizginin altında ise `Genel`, `Davullar / transient'ler`, `Vokal / mono` |
 | `Araçlar › Makrolar › Tüm ses klibi kanallarını şuna geçir` ve `Seçili ses klibi kanallarını şuna geçir` | Tüm ses klipleri veya seçili ses klipleri için `Yeniden örnekle`, `Genel`, `Davullar / transient'ler`, `Vokal / mono`, `Vuruş`, `Tonlar`, `Doku`, `Karmaşık` |
 
-Clip-launch düzeninde `Warp` düğmesi tempoyu izlemeyi açar veya kapatır. Kapalıyken sample kendi hızında çalar. Orada bir mod değişikliği yalnızca o klibi etkiler: başka klipler aynı sesi çalıyorsa, o klip kendi kopyasını alır.
+Klip başlatma iş akışında `Warp` düğmesi tempoyu izlemeyi açar veya kapatır. Kapalıyken sample kendi hızında çalar. Orada bir mod değişikliği yalnızca o klibi etkiler: başka klipler aynı sesi çalıyorsa, o klip kendi kopyasını alır.
 
 ## Modlar
 

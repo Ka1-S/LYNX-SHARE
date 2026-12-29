@@ -2,6 +2,7 @@
 # Round 192a (tools/ci-round-linux.sh tests/round/crashwindow192a.sh): what the "closed unexpectedly" window says of 17 made-up
 # sessions, in English, German and Russian, with pictures; then a real start in each language on two of them, from the screen
 set -uo pipefail
+. "$(dirname "$0")/sides192a.sh"; sides192a base
 ok=0
 for l in en de ru; do
   LYNX_OFFLINE=1 LYNX_PROFILE_DIR="$TMPDIR/check-$l" timeout 600 "$APP" --crashwindow192atest "$OUT/$l.txt" "$OUT/$l" --lang "$l" > "$OUT/$l.log" 2>&1
@@ -9,7 +10,10 @@ for l in en de ru; do
 done
 if [ -n "${BASE_APP:-}" ]; then # as it was: "while its window was opening" of a window open for an hour, and no word of not knowing
   LYNX_OFFLINE=1 LYNX_PROFILE_DIR="$TMPDIR/check-base" timeout 600 "$BASE_APP" --crashwindow192atest "$OUT/base.txt" > "$OUT/base.log" 2>&1; echo "== before: exit $?, $(grep -c '^FAIL' "$OUT/base.txt") lines red"
-  grep -q '^FAIL open for an hour: and not "It happened while' "$OUT/base.txt" && grep -q '^FAIL nothing on file: it says' "$OUT/base.txt" && grep -q '^ok   opening: it says "It happened' "$OUT/base.txt" || { echo "WRONG: should be red"; ok=1; }
+  if grep -q '^crashwindow192a=OK' "$OUT/base.txt" || ! grep -q '^FAIL open for an hour\|^FAIL nothing on file' "$OUT/base.txt" && [ "$(grep -c '^ok ' "$OUT/base.txt")" -ge 160 ]; then echo "NO RED SIDE HERE: the base has these changes already"; else
+  grep -q '^FAIL open for an hour: "Run Fresh Synth in a separate process" is there, not ticked' "$OUT/base.txt" || # (Q35: a base with that check and without its repair)
+  { grep -q '^FAIL open for an hour: and not "It happened while' "$OUT/base.txt" && grep -q '^FAIL nothing on file: it says' "$OUT/base.txt" && grep -q '^ok   opening: it says "It happened' "$OUT/base.txt"; } || { echo "WRONG: should be red"; ok=1; }
+  fi
 fi
 sudo apt-get install -y -q openbox wmctrl > /dev/null || exit 2
 openbox > /dev/null 2>&1 & wm=$!

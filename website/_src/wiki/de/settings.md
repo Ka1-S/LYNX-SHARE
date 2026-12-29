@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Seite Allgemein des Einstellungsfensters, mit den Seitenreitern oben](/assets/img/wiki/settings-general.webp)
 
-Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien, LYNX extras, Projekt und Info. Die ersten sechs gehören zum Programm. Projekt und Info gehören zum geöffneten Projekt und werden mit ihm gespeichert. Jede Seite hat oben im Menü `Optionen` einen eigenen Eintrag.
+Das Einstellungsfenster hat neun Seiten: MIDI, Audio, Allgemein, Dateien, Theme, Projekt und Info in der Reihenfolge von FL Studio, danach die eigenen Seiten Ableton Link und LYNX extras. Eine Version mit dem Downloader hat zusätzlich die Seite Downloader. Projekt und Info gehören zum geöffneten Projekt und werden mit ihm gespeichert; die anderen Seiten gehören zum Programm. Jede Seite hat oben im Menü `Optionen` einen eigenen Eintrag.
 
 ## Eine Einstellung ändern
 

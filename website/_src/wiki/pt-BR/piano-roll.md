@@ -87,7 +87,7 @@ Um passo é a grade principal da barra de ferramentas, como no FL Studio. Escolh
 
 ### O que ainda não existe
 
-- Você não pode entrar uma pausa. As teclas do teclado numérico do FL Studio que pulam um passo ou voltam um ainda não estão no LYNX SHARE. Para deixar um vazio, desligue o step edit, clique na régua para mover a posição e ligue-o de novo.
+- Para entrar uma pausa, aperte `Numpad *`: ele pula um passo. `Numpad /` volta um passo. Como no FL Studio, os dois funcionam com o transporte parado.
 - Não há teclas para duração de nota ou ligaduras. Mude a duração de uma nota depois, no Piano Roll.
 
 Veja também [Gravar notas](/wiki/recording/#recording-notes).

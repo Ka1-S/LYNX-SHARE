@@ -87,7 +87,7 @@ Bir step, FL Studio'daki gibi araç çubuğunun ana snap'idir. `1/16` seçerseni
 
 ### Henüz olmayanlar
 
-- Es giremezsiniz. FL Studio'nun bir step atlayan veya bir geri giden numpad tuşları LYNX SHARE'de henüz yok. Bir boşluk bırakmak için step edit'i kapatın, konumu taşımak için cetvele tıklayın ve yeniden açın.
+- Es girmek için `Numpad *` tuşuna basın: bir step atlar. `Numpad /` bir step geri gider. FL Studio'daki gibi ikisi de transport dururken çalışır.
 - Nota uzunluğu veya bağlar için tuşlar yok. Bir notanın uzunluğunu sonradan Piano roll'da değiştirin.
 
 Ayrıca bkz. [Notaları kaydetmek](/wiki/recording/#recording-notes).
@@ -134,7 +134,7 @@ Piano roll menüsündeki `Araçlar › MIDI Araçları...`, Arpeggiate, Chop, Co
 | Transpoze | `Shift+Up` / `Shift+Down` | Seçimi bir yarım ton taşır |
 | Oktav transpoze | `Ctrl+Up` / `Ctrl+Down` | Seçimi bir oktav taşır |
 | Kaydır | `Shift+Left` / `Shift+Right` | Seçimi bir grid adımı taşır |
-| Scroll | `Up` / `Down` / `Left` / `Right` | Görünümü kaydırır. LYNX ekstrası `Ok tuşları seçimi Shift olmadan taşır (LYNX)` açıkken ve Clip-launch ile Simple düzenlerinde seçimi taşırlar |
+| Scroll | `Up` / `Down` / `Left` / `Right` | Görünümü kaydırır. LYNX ekstrası `Ok tuşları seçimi Shift olmadan taşır (LYNX)` açıkken ve Klip başlatma ile Basit iş akışlarında seçimi taşırlar |
 | Hızlı kuantize | `Ctrl+Q` (macOS'ta `⌥⌘Q`) | Başlangıçları ve uzunlukları kuantize eder |
 | Başlangıçları kuantize et | `Shift+Q` | Yalnızca başlangıçları kuantize eder |
 | Chop | `Ctrl+U` | Notaları grid'e göre doğrar |

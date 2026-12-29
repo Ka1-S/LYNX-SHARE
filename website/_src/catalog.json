@@ -12098,5 +12098,45 @@
     "Add HF damp when the ring gets too bright."
    ]
   }
+ },
+ {
+  "id": "fx-surround-panner",
+  "name": "Surround Panner",
+  "cat": "routing",
+  "flp": "",
+  "desc": "Places a sound on a 5.1 or 7.1 speaker ring and sends one feed per channel to a surround Master or to a bed of inserts, with Spread and an LFE send.",
+  "wiki": {
+   "intro": "Surround Panner places a source around the listener on the ear-level ring of a 5.1 or 7.1 layout. It takes the mono sum of its input and sends one feed per channel, either to the Master's channels (the Master's output menu › Master channels (LYNX) set to 5.1 or more) or to a run of bed inserts made with Surround bed (LYNX). The source is then heard only through those feeds. When it cannot send, on a stereo Master for example, it folds the feeds to stereo in its own output, so it still pans.",
+   "controls": [
+    [
+     "Azimuth",
+     "Where the sound sits around you: 0° is the front, -90° the left, +90° the right, 180° behind. The radar on the left shows the position."
+    ],
+    [
+     "Spread",
+     "Spreads the sound over every speaker of the ring; at 100 % all of them play it alike."
+    ],
+    [
+     "5.1 / 7.1",
+     "The speakers the panner feeds. The Master needs at least as many channels."
+    ],
+    [
+     "Send to",
+     "Master sends feed 1 to Master channel 1, feed 2 to channel 2 and so on. Insert N sends the feeds to insert N and the inserts after it, one per channel, before their effects and faders."
+    ],
+    [
+     "LFE",
+     "How much of the sound also goes to the LFE (subwoofer) channel."
+    ],
+    [
+     "Level",
+     "The level of every feed, -24 dB to +12 dB."
+    ]
+   ],
+   "tips": [
+    "For a bed, use an insert's menu › Surround bed (LYNX), then set Send to to the bed's first insert.",
+    "The gains glide from one audio block to the next, so automating Azimuth moves the sound round without clicks."
+   ]
+  }
  }
 ]

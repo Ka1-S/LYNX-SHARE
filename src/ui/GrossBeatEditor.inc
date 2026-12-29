@@ -1466,6 +1466,21 @@
                     now.points = slot.points;
                     gbWriteSlot (now);
                 });
+        // round 195g: the slots of LYNX's themed banks, one submenu per bank
+        menu.addSeparator();
+        for (const auto& bank : grossbeat::factoryBanks())
+        {
+            juce::PopupMenu sub;
+            for (int i = 0; i < grossbeat::slotsPerKind; ++i)
+                if (const auto& slot = bank.state.slots[(std::size_t) (gbEditKind * grossbeat::slotsPerKind + i)]; ! slot.name.empty())
+                    sub.addItem (lynx::utf8text::toJuce (slot.name), [this, slot] {
+                        auto now = gbState().slots[(std::size_t) gbSlotIndex()];
+                        now.name = slot.name;
+                        now.points = slot.points;
+                        gbWriteSlot (now);
+                    });
+            menu.addSubMenu (tr (bank.name.c_str()), sub);
+        }
         return menu;
     }
 

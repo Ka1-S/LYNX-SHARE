@@ -97,6 +97,14 @@ namespace lynx
 {
 namespace
 {
+// QUEUE-0.1.37 Q46b (round 194t): a caption drawn as written (a plugin's name, a wordmark) never shows the context of an
+// "@context: text" key
+juce::String shownRaw (const char* label)
+{
+    const auto text = lynx::utf8text::toJuce (label); // (bounded: Robust190wx)
+    return text.startsWithChar ('@') && text.contains (": ") ? text.fromFirstOccurrenceOf (": ", false, false) : text;
+}
+
 bool demoDisplays = false; // --plugui: live displays show a synthetic signal
 
 using plugui::Item;
@@ -1899,7 +1907,7 @@ public: // (the class stays public from here, as before)
                 }
                 if (hasStyle (item, plugui::wordmark) && item.label != nullptr) // round tp172d: a wide-spaced title in two tones
                 {
-                    const auto text = juce::String (item.label);
+                    const auto text = shownRaw (item.label);
                     const auto first = text.upToFirstOccurrenceOf ("|", false, false), second = text.fromFirstOccurrenceOf ("|", false, false);
                     auto f = juce::Font (font (r.getHeight() * 0.78f, false));
                     f.setExtraKerningFactor (0.55f);
@@ -1921,15 +1929,15 @@ public: // (the class stays public from here, as before)
                     {
                         juce::Font f (font (r.getHeight() * 0.62f, true));
                         f.setExtraKerningFactor (0.12f);
-                        const auto tw = juce::jmin (r.getWidth() * 0.7f, lynx::textcache::stringWidth (f, item.label));
+                        const auto tw = juce::jmin (r.getWidth() * 0.7f, lynx::textcache::stringWidth (f, shownRaw (item.label)));
                         g.setFont (f);
-                        g.drawText (item.label, r, juce::Justification::centred, false);
+                        g.drawText (shownRaw (item.label), r, juce::Justification::centred, false);
                         const auto gap = 8.0f * s, y = r.getCentreY() - 1.0f * s;
                         g.fillRect (juce::Rectangle<float> (r.getX(), y, juce::jmax (0.0f, (r.getWidth() - tw) * 0.5f - gap), 2.0f * s));
                         g.fillRect (juce::Rectangle<float> (r.getCentreX() + tw * 0.5f + gap, y, juce::jmax (0.0f, (r.getWidth() - tw) * 0.5f - gap), 2.0f * s));
                         break;
                     }
-                    ui::drawFittingText (g, item.label, r, hasStyle (item, plugui::alignLeft) ? juce::Justification::centredLeft : juce::Justification::centredRight,
+                    ui::drawFittingText (g, shownRaw (item.label), r, hasStyle (item, plugui::alignLeft) ? juce::Justification::centredLeft : juce::Justification::centredRight,
                                          font (r.getHeight() * 0.62f, true), r.getHeight() * 0.25f, 0.0f); // (smaller, never "Wav...")
                     break;
                 }

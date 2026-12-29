@@ -80,6 +80,69 @@
         open (InstrumentKind::boobass, uid, 0, place);
         const auto kept = open (InstrumentKind::boobass, uid, 0, {});
         check ("and opens where it was closed", kept.getPosition().getDistanceFrom (place) <= 40, kept.toString()); // (a window manager's frame may move it a little)
+        // drawn by hand (the window alone gets another size, as from a window manager, with a strip beside the page), another tab and
+        // back: that size again to the pixel. Sized on the other tab, the scale it has there goes along
+        {
+            AudioEngine engine (false);
+            Song song;
+            song.mixer = Song::defaultMixer (2);
+            if (const auto made = natives::makeChannel (InstrumentKind::boobass, flStudioAccess()))
+                song.channels.push_back (*made);
+            song.channels.resize (1);
+            song.channels[0].instrument = InstrumentKind::boobass;
+            song.channels[0].uid = ++fresh;
+            song.patterns.emplace_back();
+            engine.setSong (std::move (song));
+            engine.dispatchPendingMessages();
+            openChannelSettings (engine, 0);
+            std::function<juce::Component* (juce::Component&)> holder = [&holder] (juce::Component& c) -> juce::Component* {
+                if (c.getProperties().contains ("lynxScaledContent"))
+                    return c.getChildComponent (0);
+                for (auto* child : c.getChildren())
+                    if (auto* found = holder (*child))
+                        return found;
+                return nullptr;
+            };
+            auto* w = window();
+            auto* page = w != nullptr ? holder (*w) : nullptr;
+            check ("a window with a page opens", page != nullptr);
+            if (page != nullptr)
+            {
+                const auto size = [w] { return juce::String (w->getWidth()) + " x " + juce::String (w->getHeight()); };
+                const auto first = page->getLocalBounds(), other = first.withSize (first.getWidth() - 60, first.getHeight() - 40);
+                const auto wide = w->getWidth() + 120, high = w->getHeight() + 40;
+                w->setSize (wide, high);
+                const auto drawn = size();
+                page->setSize (other.getWidth(), other.getHeight());
+                const auto there = size();
+                page->setSize (first.getWidth(), first.getHeight());
+                check ("drawn by hand, another tab and back: the drawn size again", size() == drawn && there != drawn, "drawn " + drawn + ", there " + there + ", back " + size());
+                // drawn or moved so that it reaches past the screen's lower edge (under a taskbar, 3x Osc on Windows): it stays there, each time;
+                // before, the way back moved it into the screen
+                if (const auto* screen = juce::Desktop::getInstance().getDisplays().getDisplayForRect (w->getBounds()); screen != nullptr)
+                {
+                    const auto at = w->getPosition();
+                    w->setTopLeftPosition (at.x, screen->userArea.getBottom() - w->getHeight() + 6);
+                    const auto low = w->getBounds();
+                    juce::StringArray places;
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        page->setSize (other.getWidth(), other.getHeight());
+                        page->setSize (first.getWidth(), first.getHeight());
+                        if (std::abs (w->getY() - low.getY()) > 1 || std::abs (w->getX() - low.getX()) > 1 || w->getHeight() != low.getHeight())
+                            places.add (w->getBounds().toString());
+                    }
+                    check ("partly past the screen's edge, another tab and back three times: still there", places.isEmpty() && low.getBottom() > screen->userArea.getBottom(),
+                           "at " + low.toString() + (places.isEmpty() ? juce::String() : ", back at " + places.joinIntoString ("; ")));
+                    w->setTopLeftPosition (at);
+                }
+                page->setSize (other.getWidth(), other.getHeight());
+                w->setSize (other.getWidth() * 3 / 2, other.getHeight() * 3 / 2);
+                page->setSize (first.getWidth(), first.getHeight());
+                check ("sized on the other tab: its scale goes along", std::abs (w->getWidth() - first.getWidth() * 3 / 2) <= first.getWidth() / 50 + 2, "page " + first.toString() + ", window " + size());
+            }
+            closeChannelSettings();
+        }
         // a project of the released 0.1.35.1 (Linux), its instruments added there and saved with floating windows: Kick, FL Keys
         // (Scaling 100 %) and 3x Osc (150 %) open; Sytrus closed, with the size a Kick's window has; BooBass closed, on a second
         // screen (x 2600) that is gone. `released`: the size each window had when that app opened this project (1600 x 1000)
@@ -146,6 +209,27 @@
             }
             check ("a project of 0.1.35.1 with floating windows: each opens as large as there, at its page's size and Scaling, where it was, on a screen that is there", wrong.isEmpty(), wrong.joinIntoString ("; "));
             windowplaces::fromVar (juce::var());
+        }
+        // LYNX extra "Remember drawn plugin window sizes": on, a window opens at the size it was drawn to; off, at its page's own, at the same place
+        {
+            const auto was = std::exchange (windowplaces::rememberDrawnSizes, true);
+            const auto uid = ++fresh;
+            const auto alone = open (InstrumentKind::kick, uid, 0, place);
+            auto& kept = windowplaces::all()[windowplaces::channelKey (uid, 0)];
+            const juce::Point<int> drawn (alone.getWidth() + 120, alone.getHeight() + 44);
+            const auto draw = [&] { kept.bounds.setSize (drawn.x, drawn.y); }; // (as the project has it after its corner was drawn)
+            draw();
+            const auto on = open (InstrumentKind::kick, uid, 0, {});
+            draw();
+            windowplaces::rememberDrawnSizes = false;
+            const auto listedOff = workflowextras::extraOn ("plugins.drawnSizes") == std::optional<bool> (false);
+            const auto off = open (InstrumentKind::kick, uid, 0, {});
+            windowplaces::rememberDrawnSizes = was;
+            check ("a drawn size comes back with \"Remember drawn plugin window sizes\" on, and the usual one at the same place with it off",
+                   listedOff && ! alone.isEmpty() && on.getWidth() == drawn.x && on.getHeight() == drawn.y && off.getWidth() == alone.getWidth() && off.getHeight() == alone.getHeight()
+                       && off.getPosition() == on.getPosition(),
+                   "usual " + alone.toString() + ", drawn " + juce::String (drawn.x) + " x " + juce::String (drawn.y) + ", on " + on.toString() + ", off " + off.toString());
+            check ("that extra is on by default and off in FL-exact", extras::defaultOn ("plugins.drawnSizes") && ! extras::flExactOn ("plugins.drawnSizes"));
         }
         for (auto it = windowplaces::all().begin(); it != windowplaces::all().end();) // (nothing of this in a project saved later)
             it = it->first.startsWith ("ch:") && it->first.substring (3).getLargeIntValue() >= 0x192c000000ll && it->first.substring (3).getLargeIntValue() <= (juce::int64) fresh ? windowplaces::all().erase (it) : std::next (it);

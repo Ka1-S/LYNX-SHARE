@@ -34,7 +34,7 @@ LYNX SHARE überlässt die Tasten von macOS, GNOME und KDE Plasma dem System. Wo
 | `Space` | Wiedergabe, oder Stopp und zurück zum Startpunkt der Wiedergabe |
 | `Ctrl+Space` | Wiedergabe oder Pause |
 | `Shift+Space` | Wiedergabe, oder Stopp am Anfang des Songs oder Patterns |
-| `L` | Zwischen Pattern-Modus und Song-Modus wechseln |
+| `L`, `Ctrl+L` | Zwischen Pattern-Modus und Song-Modus wechseln (Ctrl+L wie in FL Studio; Channel Rack, Piano Roll und Mixer nutzen Ctrl+L für ihren eigenen Befehl) |
 | `R` | Aufnahme ein oder aus |
 | `Shift+R` | Jetzt Audio aufnehmen: schaltet den gewählten Insert scharf und nimmt auf |
 | `Ctrl+M` | Metronom ein oder aus |

@@ -36,9 +36,13 @@ fresh() { # a fresh settings folder per part (a new one each run: nothing is del
 }
 run() { # <part> <timeout> <LYNX arguments...>
     local part="$1" t="$2"; shift 2
-    env -u LYNX_TEST_MODE -u LYNX_OFFLINE -u LYNX_NO_FL -u WAYLAND_DISPLAY DISPLAY=":$dn" $(fresh "$part") LD_LIBRARY_PATH="${APP_LD_LIBRARY_PATH:-${LD_LIBRARY_PATH:-}}" \
+    local home watch=""; home="$(fresh "$part")"
+    # (round 192a: a part that runs into its time limit leaves its threads' stacks; the long one only, 150 s before that limit)
+    [ "$t" -gt 600 ] && { "$(dirname "$0")/hung-stacks.sh" $((t - 150)) "$app" "$(sed 's/^HOME=//; s/ XDG_CONFIG_HOME=.*//' <<< "$home")" "$out/$part-stacks.txt" & watch=$!; }
+    env -u LYNX_TEST_MODE -u LYNX_OFFLINE -u LYNX_NO_FL -u WAYLAND_DISPLAY DISPLAY=":$dn" $home LD_LIBRARY_PATH="${APP_LD_LIBRARY_PATH:-${LD_LIBRARY_PATH:-}}" \
         $extra timeout -k 10 "$t" "$app" "$@" > "$out/$part.out" 2>&1
     local rc=$?; echo "$part: exit $rc"
+    [ -n "$watch" ] && { kill "$watch" 2> /dev/null; wait "$watch" 2> /dev/null; }
     "$(dirname "$0")/ended.sh" "$rc" "$part" || ok=0
 }
 ok=1

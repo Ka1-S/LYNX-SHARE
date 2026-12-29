@@ -129,6 +129,40 @@ TEST (sandbox190zbb_editor_crash_keeps_its_offer_and_vst2_gets_a_line)
     CHECK (formatOf ({ "broken" }, "broken").empty());
 }
 
+#include "core/SettingsTransfer.h"
+
+// Round 192a: what this computer's crashes left behind is not in an export of the settings
+TEST (settingstransfer192a_the_crash_lists_stay_on_this_computer)
+{
+    for (const auto* name : { "crashed-plugins.txt", "open-at-the-end.txt", "sandbox-offer.txt", "Open-At-The-End.txt" })
+        CHECK (! lynx::settingstransfer::exportable (name, false));
+    CHECK (lynx::settingstransfer::exportable ("ui-options.txt", false)); // (the user's own settings are)
+}
+
+// Round 192a (issue #556): a plugin whose window was merely open when the session ended is offered, not ticked
+TEST (sandboxoffer192a_an_open_window_is_no_crash)
+{
+    using namespace lynx::sandboxoffer;
+    Facts f;
+    f.editorPlugin = "Melodyne";
+    f.onlyOpen = true;
+    CHECK (decide (f).offerPlugin && ! decide (f).ticked && ! suspected (f));
+    f.openLastTime = true;
+    CHECK (decide (f).offerPlugin && decide (f).ticked && suspected (f));
+    f.openLastTime = false;
+    f.crashedPlugin = "melodyne"; // (the crash was in its own code)
+    CHECK (decide (f).ticked && suspected (f));
+    f.crashedPlugin = "Another";
+    CHECK (! decide (f).ticked && ! suspected (f));
+    f.onlyOpen = false; // (it was opening, or had crashed before)
+    CHECK (decide (f).ticked && suspected (f));
+    Facts crash; // (no window at all: the plugin the crash was in)
+    crash.crashedPlugin = "Serum 2";
+    crash.crashProneOn = false;
+    CHECK (decide (crash).offerPlugin && decide (crash).ticked);
+    CHECK (sameName ("Ab", "aB") && ! sameName ("Ab", "Abc") && ! sameName ("Ab", "Ac"));
+}
+
 #include "core/StartupGuard.h"
 
 TEST (safestart190zbb_a_crash_after_the_start_finished_is_told_apart)

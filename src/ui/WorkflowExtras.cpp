@@ -44,6 +44,8 @@
 #include "core/ZoomAnchor.h" // round 190qr (#276)
 #include "core/EditorFeel.h" // round 190ro (D-2: zoomanchor::lynxKeys)
 #include "core/ExportDone.h" // round 190qr (#280)
+#include "core/AutomationCreate.h" // round 194t (#594)
+#include "core/PatternRename.h" // round 194t (#563 / #557)
 #include "core/WindowTitle.h" // round 193b (#566)
 #include "core/ClipHandle.h" // round 190qr (#274)
 #include "core/MiddleLine.h" // round 192e (#277)
@@ -52,6 +54,7 @@
 #include "core/BrowserTags.h"
 #include "core/BrowserDoubleClick.h" // round 190se (issue #323)
 #include "ui/BrowserComponent.h" // round 190vj
+#include "ui/WindowPlaces.h" // round 192c
 #include "ui/RecentDownloads.h" // round 190vj
 #include "core/MarkerJump.h"  // round 190so (#312)
 #include "core/MetronomeVoice.h" // round 190zb (F-metronome)
@@ -208,6 +211,10 @@ bool readUiOption (const juce::String& key, bool on)
         exportdone::sound() = on;
     else if (key == "exportDoneWindow")
         exportdone::window() = on;
+    else if (key == "automationEditorOnCreate") // issue #594 (round 194t, LYNX extra)
+        autocreate::opensEditor() = on;
+    else if (key == "patternRenamesTrack") // issues #563 / #557 (round 194t, LYNX extra)
+        patternrename::renamesTrack() = on;
     else if (key == "clipGainInTitle") // issue #274 (round 192e, LYNX extra)
         cliphandle::gainInTitle() = on;
     else if (key == "gainHandleFollowsView") // issue #274 (round 190qr, LYNX extra)
@@ -413,6 +420,8 @@ bool readUiOption (const juce::String& key, bool on)
         plugintitle::showFormat = on;
     else if (key == "pluginPopOutButton") // round 191u (item d2)
         discover::popOutButton = on;
+    else if (key == "rememberDrawnSizes") // round 192c
+        windowplaces::rememberDrawnSizes = on;
     else if (key == "menusFlExact") // round 191u (items c1, c2, e1)
         discover::menusFlExact = on;
     else if (key == "toolbarSearchField") // round 191u (item a1)
@@ -490,6 +499,8 @@ juce::String uiOptionsText()
            + "\nzoomAtSongPosition=" + juce::String (zoomanchor::atSongPosition() ? 1 : 0) // (round 190qr, issue #276)
            + "\nzoomKeysLynx=" + juce::String (zoomanchor::lynxKeys() ? 1 : 0) // (round 190ro, D-2)
            + "\nexportDoneSound=" + juce::String (exportdone::sound() ? 1 : 0) + "\nexportDoneWindow=" + juce::String (exportdone::window() ? 1 : 0) // (#280)
+           + "\nautomationEditorOnCreate=" + juce::String (autocreate::opensEditor() ? 1 : 0) // (round 194t, issue #594)
+           + "\npatternRenamesTrack=" + juce::String (patternrename::renamesTrack() ? 1 : 0) // (round 194t, issues #563 / #557)
            + "\ngainHandleFollowsView=" + juce::String (cliphandle::gainFollowsView() ? 1 : 0) // (round 190qr, issue #274)
            + "\nclipGainInTitle=" + juce::String (cliphandle::gainInTitle() ? 1 : 0) // (round 192e, issue #274)
            + "\nsectionsLane=" + juce::String (sections::patternLaneOn() ? 1 : 0) // (round 190ol, P1)
@@ -583,6 +594,7 @@ juce::String uiOptionsText()
            + (plugintitle::showFormat ? juce::String() : juce::String ("\npluginFormatInTitle=0")) // (round 190zs, #522: written only when off)
            // (round 191u: the pop-out button written only when off, FL-exact menus only when on)
            + (discover::popOutButton ? juce::String() : juce::String ("\npluginPopOutButton=0"))
+           + (windowplaces::rememberDrawnSizes ? juce::String() : juce::String ("\nrememberDrawnSizes=0")) // (round 192c)
            + (discover::menusFlExact ? juce::String ("\nmenusFlExact=1") : juce::String())
            + (discover::searchField ? juce::String() : juce::String ("\ntoolbarSearchField=0"))
            + (discover::lynxCategory ? juce::String() : juce::String ("\nmenusLynxCategory=0"))
@@ -671,6 +683,10 @@ std::optional<bool> extraOn (std::string_view id)
         return exportdone::sound();
     if (id == "export.doneWindow")
         return exportdone::window();
+    if (id == "windows.automationEditorOnCreate") // round 194t (issue #594)
+        return autocreate::opensEditor();
+    if (id == "playlist.patternRenamesTrack") // round 194t (issues #563 / #557)
+        return patternrename::renamesTrack();
     if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
         return cliphandle::gainFollowsView();
     if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
@@ -786,6 +802,8 @@ std::optional<bool> extraOn (std::string_view id)
         return plugintitle::showFormat;
     if (id == "plugins.popOutButton") // round 191u (d2)
         return discover::popOutButton;
+    if (id == "plugins.drawnSizes") // round 192c
+        return windowplaces::rememberDrawnSizes;
     if (id == "menus.flExact") // round 191u (c1, c2, e1)
         return discover::menusFlExact;
     if (id == "toolbar.searchField") // round 191u (a1)
@@ -933,6 +951,10 @@ bool setExtra (std::string_view id, bool on)
         exportdone::sound() = on;
     else if (id == "export.doneWindow")
         exportdone::window() = on;
+    else if (id == "windows.automationEditorOnCreate") // round 194t (issue #594)
+        autocreate::opensEditor() = on;
+    else if (id == "playlist.patternRenamesTrack") // round 194t (issues #563 / #557)
+        patternrename::renamesTrack() = on;
     else if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
         cliphandle::gainFollowsView() = on;
     else if (id == "playlist.clipGainInTitle") // round 192e (issue #274)
@@ -1056,6 +1078,8 @@ bool setExtra (std::string_view id, bool on)
         plugintitle::showFormat = on;
     else if (id == "plugins.popOutButton") // round 191u (d2; a plugin window opened after shows it or not)
         discover::popOutButton = on;
+    else if (id == "plugins.drawnSizes") // round 192c (a window opened after it follows)
+        windowplaces::rememberDrawnSizes = on;
     else if (id == "menus.flExact") // round 191u (the menus are built when opened)
         discover::menusFlExact = on;
     else if (id == "toolbar.searchField") // round 191u (a1; onChanged lays the toolbar out again)

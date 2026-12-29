@@ -1919,18 +1919,23 @@ class Chorus final : public Effect
 {
 public:
     static constexpr double maxSeconds = 0.05;
+    // the line's longest length, and two samples behind it that stay 0 (round 192f): a read position a hair below 0 plus
+    // the length can round up to the length itself, and reads there and one further. Below the highest rate the line
+    // always had spare samples there (0.1.35.1 read them too); at the highest rate it had none. Kept outside the loop:
+    // a test in the per-sample loop cost Chorus +9.7 % instructions (193r, callgrind)
+    static constexpr std::size_t lineSamples = (std::size_t) (maxSeconds * maxSampleRate) + 4;
+    static constexpr std::size_t guardSamples = 2;
 
     Chorus()
     {
-        const auto size = (std::size_t) (maxSeconds * maxSampleRate) + 4;
-        buffer[0].assign (size, 0.0f);
-        buffer[1].assign (size, 0.0f);
+        buffer[0].assign (lineSamples + guardSamples, 0.0f);
+        buffer[1].assign (lineSamples + guardSamples, 0.0f);
     }
 
     void prepare (double sr) noexcept override
     {
         sampleRate = sr;
-        length = (int) std::min<std::size_t> (buffer[0].size(), (std::size_t) (maxSeconds * sr) + 4);
+        length = (int) std::min<std::size_t> (lineSamples, (std::size_t) (maxSeconds * sr) + 4);
         restGuard.prepare (sr); // round 190zk
         reset();
     }
@@ -1979,9 +1984,7 @@ public:
                 const auto delaySamples = base + depth * 0.5 * (1.0 + lfo);
                 auto readPos = (double) write - delaySamples;
                 while (readPos < 0.0)
-                    readPos += length;
-                if (readPos >= length) // (a hair below 0 plus the length rounds up to it: the line's first sample)
-                    readPos = 0.0;
+                    readPos += length; // (may round up to the length: the guard samples behind the line, lineSamples)
 
                 const auto i0 = (int) readPos;
                 const auto frac = (float) (readPos - i0);
@@ -2332,19 +2335,22 @@ class PitchShift final : public Effect
 {
 public:
     static constexpr double maxSeconds = 0.13;
+    // the line's longest length and the samples behind it that stay 0 (round 192f; as Chorus's, read() can land on the
+    // length itself)
+    static constexpr std::size_t lineSamples = (std::size_t) (maxSeconds * maxSampleRate) + 8;
+    static constexpr std::size_t guardSamples = 2;
 
     // (round 190wv: the slot's Window, so the delay it reports is known before the first block, as the Fruity Limiter's)
     explicit PitchShift (float windowParam = 0.4f) : initialWindow (windowParam)
     {
-        const auto size = (std::size_t) (maxSeconds * maxSampleRate) + 8;
-        buffer[0].assign (size, 0.0f);
-        buffer[1].assign (size, 0.0f);
+        buffer[0].assign (lineSamples + guardSamples, 0.0f);
+        buffer[1].assign (lineSamples + guardSamples, 0.0f);
     }
 
     void prepare (double sr) noexcept override
     {
         sampleRate = sr;
-        length = (int) std::min<std::size_t> (buffer[0].size(), (std::size_t) (maxSeconds * sr) + 8);
+        length = (int) std::min<std::size_t> (lineSamples, (std::size_t) (maxSeconds * sr) + 8);
         restGuard.prepare (sr); // round 190zk
         reset();
         if (reportsLatency) // (the slot's Window as made; its automation moves it with the blocks)
@@ -2416,9 +2422,7 @@ private:
     {
         auto position = (double) write - delay;
         while (position < 0.0)
-            position += length;
-        if (position >= length) // (a hair below 0 plus the length rounds up to it: the line's first sample)
-            position = 0.0;
+            position += length; // (may round up to the length: the guard samples behind the line, lineSamples)
         const auto i0 = (int) position;
         const auto frac = (float) (position - i0);
         const auto i1 = i0 + 1 >= length ? 0 : i0 + 1;
@@ -6078,6 +6082,26 @@ EffectSlot makeEffectSlot (EffectKind kind)
         slot.params[(std::size_t) luxeVerbSpaceRevision] = 1.0f;
 
     return slot;
+}
+
+int automatedEffectParamCount (const EffectSlot& slot) noexcept
+{
+    // round 190pt: a Vocodex with liveControls has FL's 20 controls as hidden parameters that automation moves
+    if (slot.kind == EffectKind::vocodex && slot.params[(std::size_t) vocodex::liveControls] >= 0.5f)
+        return vocodex::paramCount;
+    return (int) std::min (slot.params.size(), effectInfo (slot.kind).params.size());
+}
+
+bool automationMoves (const Song& song, const AutomationTarget& t) noexcept
+{
+    if (t.kind != AutomationTargetKind::effectParam || t.index < 0 || t.index >= (int) song.mixer.size())
+        return true;
+    const auto& effects = song.mixer[(std::size_t) t.index].effects;
+    if (t.slot < 0 || t.slot >= (int) effects.size())
+        return true;
+    const auto& slot = effects[(std::size_t) t.slot];
+    return slot.kind == EffectKind::plugin || slot.kind == EffectKind::patcher // (their own parameters)
+           || t.param < automatedEffectParamCount (slot);
 }
 
 std::size_t savedEffectParamCount (const EffectSlot& slot) noexcept

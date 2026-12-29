@@ -44,7 +44,7 @@ void writePlaces()
     if (lines.isEmpty())
         safewrite::removeSetting (placesFile());
     else
-        safewrite::saveSetting (placesFile(), lines.joinIntoString ("\n") + "\n");
+        safewrite::saveWithoutSync (placesFile(), lines.joinIntoString ("\n") + "\n");
 }
 // round 190zp-c (K-layoutPattern 3ef80d): the places of the project open now, in the layout style shown now (kept per user in
 // project-views.json, section "toolWindows.<style>"); they come before the app-wide ones

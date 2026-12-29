@@ -60,13 +60,16 @@ inline juce::String reasonOfShortWrite (const juce::File& file, const juce::Resu
     return free >= 0 && free < (juce::int64) 1 << 20 ? juce::String ("the disk is full") : juce::String ("the file could not be written");
 }
 
+inline std::atomic<int> syncsForTest { 0 }; // (round 192b: how many writes waited for the disk)
+
 // Writes `target` through `write` (which writes to the stream and returns false on its own failure): temporary file,
 // checks, flush, size check, then the move. False with `error` = the reason; the target is then untouched.
 // (round 192a: `onTemporaryFile` is told that file, for an end of the process in the middle of the write: LaterWriter)
 // (round 192b: `wanted` says false when the user has cancelled: nothing more is waited for, and the target stays as it is even when
-// every byte was already written)
+// every byte was already written. `sync` false: the same, but nobody waits for the disk; whole after a crash of LYNX, not promised after a
+// power cut. In this order a `false` meant for `sync` is no `wanted`, and a lambda no `sync`: a mix-up does not compile)
 inline bool writeWith (const juce::File& target, const std::function<bool (juce::OutputStream&)>& write, juce::String& error,
-                       const std::function<void (const juce::File&)>& onTemporaryFile = {}, const std::function<bool()>& wanted = {})
+                       const std::function<void (const juce::File&)>& onTemporaryFile = {}, const std::function<bool()>& wanted = {}, bool sync = true)
 {
     if (! target.getParentDirectory().isDirectory() && ! target.getParentDirectory().createDirectory())
     {
@@ -90,7 +93,11 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
             error = "cancelled";
             return false;
         }
-        out.flush();
+        if (sync)
+        {
+            out.flush();
+            ++syncsForTest;
+        } // (else the stream's end writes the rest, and the size below tells whether all of it got there)
         if (! ok || out.getStatus().failed())
         {
             error = reasonOfShortWrite (temp.getFile(), out.getStatus());
@@ -113,6 +120,8 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
         error = "the file could not be replaced (in use by another program, or the folder can't be written to)";
         return false;
     }
+    if (! sync)
+        return true;
 #if ! defined(_WIN32)
     // the rename itself to the disk (round 190xq, audit J-saveSafety): POSIX keeps a rename in the folder's own entry,
     // which a power cut can lose though the file's bytes were flushed; best effort (some file systems refuse a folder's
@@ -328,11 +337,11 @@ public:
 
     // `now`: written as soon as the writer is free, not 0.3 s after the last request. `remove`: the file is deleted instead
     // (in its turn, so a write that still waits can't bring it back)
-    void request (const juce::File& target, const juce::String& text, bool asUnicode, bool writeHeaderBytes, const char* lineFeed, bool now = false, bool remove = false)
+    void request (const juce::File& target, const juce::String& text, bool asUnicode, bool writeHeaderBytes, const char* lineFeed, bool now = false, bool remove = false, bool sync = true)
     {
         {
             const std::lock_guard<std::mutex> lock (mutex);
-            pending[target.getFullPathName().toStdString()] = Job { target, text, asUnicode, writeHeaderBytes, lineFeed, remove };
+            pending[target.getFullPathName().toStdString()] = Job { target, text, asUnicode, writeHeaderBytes, lineFeed, remove, sync };
             latest[target.getFullPathName().toStdString()] = Latest { text, remove }; // (round 190zs-B: readers see it before it is on disk)
             urgent = urgent || now;
             ++requested;
@@ -357,7 +366,19 @@ public:
     // Round 192a: the process ends now without its destructors, with writes this disk did not get done. A file to be removed
     // goes all the same (no sync needed: the mark of a running session stayed, and the next start said that LYNX had not closed
     // properly), and so does the half-written copy beside its file. Each file itself stays whole, as it was before.
-    void leaveUnfinished()
+    // On a thread of its own, and waited for `mostMs` only: a disk that is gone may not answer that either.
+    void leaveUnfinished (int mostMs)
+    {
+        const auto done = std::make_shared<juce::WaitableEvent>();
+        std::thread ([this, done] {
+            removeUnfinished();
+            done->signal();
+        }).detach();
+        done->wait (mostMs);
+    }
+
+private:
+    void removeUnfinished()
     {
         juce::Array<juce::File> gone;
         {
@@ -372,6 +393,7 @@ public:
             f.deleteFile();
     }
 
+public:
     ~LaterWriter()
     {
         {
@@ -424,7 +446,7 @@ private:
         juce::String text;
         bool asUnicode = false, writeHeaderBytes = false;
         const char* lineFeed = "\r\n";
-        bool remove = false;
+        bool remove = false, sync = true;
     };
 
     void run()
@@ -456,7 +478,7 @@ private:
                                [this] (const juce::File& temporary) {
                                    const std::lock_guard<std::mutex> guard (mutex);
                                    writing = temporary;
-                               });
+                               }, {}, job.sync);
             }
             lock.lock();
             writing = juce::File();
@@ -519,6 +541,14 @@ inline juce::String loadTextLatest (const juce::File& file)
 inline void saveSetting (const juce::File& target, const juce::String& text, bool now = false)
 {
     LaterWriter::get().request (target, text, false, false, "\r\n", now);
+}
+
+// Round 192b: as saveSetting, for a file that 0.1.35.1 wrote without waiting for the disk (a log, the main window's place, the
+// browser's open folders; not what the user made by hand): each wait is one more that LYNX's end has to sit out on a slow disk (startup.log: 42.2 s instead of
+// 36.2 s with 3 s for each). A killed LYNX still leaves the old file or the new one, whole.
+inline void saveWithoutSync (const juce::File& target, const juce::String& text)
+{
+    LaterWriter::get().request (target, text, false, false, "\r\n", false, false, false);
 }
 
 inline void removeSetting (const juce::File& target)

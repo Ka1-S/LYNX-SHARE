@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La page Général de la fenêtre Réglages, avec les onglets de page en haut](/assets/img/wiki/settings-general.webp)
 
-La fenêtre Réglages a huit pages : Audio, MIDI, Général, Thème, Fichiers, Extras LYNX, Projet et Infos. Les six premières appartiennent au programme. Projet et Infos appartiennent au projet ouvert et sont enregistrées avec lui. Chaque page a sa propre entrée en haut du menu `Options`.
+La fenêtre Réglages a neuf pages : MIDI, Audio, Général, Fichiers, Thème, Projet et Infos dans l'ordre de FL Studio, puis les pages propres Ableton Link et Extras LYNX. Une version avec le Downloader ajoute la page Downloader. Projet et Infos appartiennent au projet ouvert et sont enregistrées avec lui ; les autres pages appartiennent au programme. Chaque page a sa propre entrée en haut du menu `Options`.
 
 ## Modifier un réglage
 

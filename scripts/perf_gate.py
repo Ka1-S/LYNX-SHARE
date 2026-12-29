@@ -381,6 +381,8 @@ def ab(d, show=False):
     """Rollup 0.1.31 step 5 (round 190ok's proposal): main (<d>/base) and this build (<d>/new) measured alternately in one
     session by perf-gate.sh ab; each metric is the median of its side's runs and the new one fails past the metric's
     threshold, every wall-clock cell included (this comparison is the A/B that confirms a time failure)."""
+    if os.path.isdir(os.path.join(d, "base2")):
+        return ab_noise_floor(d, show)
     b, n = collect(os.path.join(d, "base"), pick=median), collect(os.path.join(d, "new"), pick=median)
     thresholds = dict(DEFAULT_THRESHOLDS)
     # Round 191c (perf-gate.sh lto: the release gate against 0.1.34, LTO on both sides): PERF_GATE_AB_STRICT=1 holds the
@@ -430,6 +432,118 @@ def ab(d, show=False):
     if show:
         print(text)
     return 1 if failed else 0
+
+
+# Round 193r (27 Dec 2026, the coordinator's approved design): an A/B of two sides can be fooled by the runner either way. A
+# Windows run (52204440084) measured the SAME perfbench on both sides and still read stream@256 +2.8 % and automation@64 +6.4 %
+# with no overlap; the real R5 rows it was checking (+2.3..3.7 %) were of that size. So perf-gate.sh ab measures a third side,
+# base2: a byte-identical copy of the base binary, in rotating order with the other two. Each row is judged against that A/A:
+#   regression   every new run above every base and base2 run, AND new - base above max(2 x |base2 - base|, the metric's step)
+#   improvement  the mirror image
+#   within noise everything else
+# The step: 1 % of the base for times and rates, 0.5 MB for memory, 1 for counts (save calls) and for counted instructions.
+# A/A itself past the metric's threshold (both relative and absolute) means the machine was not steady: the run is
+# INCONCLUSIVE (exit 3), never "passed" and never a regression verdict to act on; rerun it on a steady runner. Counted
+# instructions (instr_per_sample, edit_instr, paint_instr: exact on Linux) must be EQUAL in A/A, or the measurement is broken.
+# PERF_GATE_AB_STRICT=1 keeps the release rule for counted instructions: new must be lower than base.
+EXACT = ("instr_per_sample", "edit_instr", "paint_instr")
+# (192d's question) On Windows these cells do not exist: perfbench writes instr_per_sample=-1 and reports cycles instead
+# (cycles_per_sample / edit_cycles, judged as times), and collect() drops negative values, so an A/A there never reads
+# "measurement broken" for them (run 52210740458 has none).
+COUNTS = ("save_syncs", "save_writes")
+
+
+def timer_steps(values):
+    """Only 0 and one other value (within 2 %: each side divides by its own calibration): a clock's step, not a time."""
+    nonzero = [v for v in values if v > 0]
+    return len(nonzero) < len(values) and bool(nonzero) and max(nonzero) <= 1.02 * min(nonzero)
+
+
+def ab_noise_floor(d, show=False):
+    b, a, n = (collect(os.path.join(d, side), pick=median) for side in ("base", "base2", "new"))
+    thresholds = dict(DEFAULT_THRESHOLDS)
+    strict = os.environ.get("PERF_GATE_AB_STRICT") == "1"
+    base_name, new_name = os.environ.get("PERF_GATE_AB_BASE", "main"), os.environ.get("PERF_GATE_AB_NEW", "new")
+    rows, regressed, unsteady = [], [], []
+    for key in sorted(set(b["metrics"]) | set(a["metrics"]) | set(n["metrics"])):
+        if not all(key in x["metrics"] for x in (b, a, n)):
+            rows.append((key, fmt(b["metrics"].get(key, -1)), fmt(a["metrics"].get(key, -1)), fmt(n["metrics"].get(key, -1)), "", "", "one side only"))
+            continue
+        bv, av, nv = b["metrics"][key], a["metrics"][key], n["metrics"][key]
+        pool = b["runs"].get(key, [bv]) + a["runs"].get(key, [av])
+        new_runs = n["runs"].get(key, [nv])
+        name = key.rsplit("/", 1)[-1]
+        rel, floor = threshold_for(key, thresholds)
+        aa = av - bv
+        aa_rel = aa / bv if bv > 0 else 0.0
+        change = "%+.2f%%" % (100.0 * (nv - bv) / bv if bv > 0 else 0.0)
+        runs = "runs %d / %d / %d" % (len(b["runs"].get(key, [])), len(a["runs"].get(key, [])), len(new_runs))
+        if name in EXACT:
+            if av != bv:
+                verdict = "measurement broken (counted instructions differ in A/A by %s)" % fmt(aa)
+                unsteady.append(key)
+            elif strict:
+                verdict = "regression (not lower)" if nv >= bv else "lower by %s" % fmt(bv - nv)
+            else:
+                verdict = "regression" if nv - bv > 1.0 else ("improvement" if bv - nv > 1.0 else "within noise")
+        elif not name.endswith("rss_mb") and name not in COUNTS and timer_steps(pool + new_runs):
+            # (a time that takes only 0 and one other value: the clock's step, e.g. Windows' 15.6 ms tick for paintbench's
+            # per-frame CPU time; such a cell can show neither noise nor a change, so it is neither judged nor inconclusive)
+            verdict = "not measurable here (only 0 and one timer step)"
+            # (192d's reading) the one pattern such a clock does show: one side always 0, the other always the step
+            base_nonzero = sum(v > 0 for v in pool) / len(pool)
+            new_nonzero = sum(v > 0 for v in new_runs) / len(new_runs)
+            if base_nonzero == 0.0 and new_nonzero == 1.0:
+                verdict = "likely regression (timer steps): %s always 0, new always one step; not in the verdict" % base_name
+            elif base_nonzero == 1.0 and new_nonzero == 0.0:
+                verdict = "likely improvement (timer steps): %s always one step, new always 0; not in the verdict" % base_name
+        elif abs(aa_rel) > rel and abs(aa) > floor:
+            verdict = "INCONCLUSIVE (A/A %+.1f%% past the limit %.0f%%: the machine was not steady)" % (100 * aa_rel, 100 * rel)
+            unsteady.append(key)
+        else:
+            if name.endswith("rss_mb"):
+                noise = max(2 * abs(aa), 0.5)
+            elif name in COUNTS:
+                noise = max(2 * abs(aa), 1.0)
+            else:
+                noise = max(2 * abs(aa_rel), 0.01) * bv
+            if min(new_runs) > max(pool) and nv - bv > noise:
+                verdict = "regression"
+            elif max(new_runs) < min(pool) and bv - nv > noise:
+                verdict = "improvement"
+            else:
+                verdict = "within noise"
+        if verdict.startswith("regression"):
+            regressed.append(key)
+        rows.append((key, fmt(bv), fmt(av), fmt(nv), change, "A/A %+.2f%%" % (100 * aa_rel), "%s (%s)" % (verdict, runs)))
+    status = "INCONCLUSIVE: the machine was not steady, rerun on a steady runner" if unsteady else ("FAILED" if regressed else "passed")
+    out = ["# Performance A/B with an A/A noise floor: %s" % status, "",
+           "%s: %s, calibration median %.2f ms" % (base_name, b["machine"], b["calib_ms"]),
+           "%s (copy): %s, calibration median %.2f ms" % (base_name, a["machine"], a["calib_ms"]),
+           "%s: %s, calibration median %.2f ms" % (new_name, n["machine"], n["calib_ms"]), "",
+           "Median of each side's runs; times divided by the side's median calibration; lower is better. %s (copy) is the same"
+           " binary as %s: their difference (A/A) is this machine's noise. A row is a regression only when every %s run lies above"
+           " every %s run and the difference is more than twice the A/A one (at least 1 %%, 0.5 MB, or one count)."
+           % (base_name, base_name, new_name, base_name), "",
+           "| metric | %s | %s (copy) | %s | change | A/A | verdict |" % (base_name, base_name, new_name), "|---|---|---|---|---|---|---|"]
+    out += ["| %s |" % " | ".join(r) for r in rows]
+    if regressed:
+        out += ["", "**Regressed (outside the A/A noise):** " + ", ".join(regressed)]
+    coarse = [r[0] for r in rows if r[-1].startswith("not measurable")]
+    if coarse:
+        out += ["", "**Not measurable on this machine (timer steps), not judged:** " + ", ".join(coarse)]
+    likely = [r[0] for r in rows if r[-1].startswith("likely regression")]
+    if likely:
+        out += ["", "**Likely regressions in timer steps (not in the verdict; look at them):** " + ", ".join(likely)]
+    if unsteady:
+        out += ["", "**Inconclusive (A/A past its limit, or counted instructions unequal):** " + ", ".join(unsteady)]
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print("::warning title=Perf A/B inconclusive::the A/A pair differed past its limit in %d cells; rerun on a steady runner" % len(unsteady))
+    text = "\n".join(out) + "\n"
+    open(os.path.join(d, "summary-ab.md"), "w").write(text)
+    if show:
+        print(text)
+    return 3 if unsteady else (1 if regressed else 0)
 
 
 if __name__ == "__main__":

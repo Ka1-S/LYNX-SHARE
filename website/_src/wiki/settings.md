@@ -6,7 +6,7 @@ glyph: win.settings
 ---
 ![The General page of the Settings window, with the page tabs along the top](/assets/img/wiki/settings-general.webp)
 
-The Settings window has eight pages: Audio, MIDI, General, Theme, Files, LYNX extras, Project and Info. The first six belong to the program. Project and Info belong to the open project and are saved with it. Each page has its own entry at the top of the `Options` menu.
+The Settings window has nine pages: MIDI, Audio, General, Files, Theme, Project and Info, in FL Studio's order, then LYNX SHARE's own Ableton Link and LYNX extras. A build with the downloader adds a Downloader page. Project and Info belong to the open project and are saved with it; the other pages belong to the program. Each page has its own entry at the top of the `Options` menu.
 
 ## Change a setting
 

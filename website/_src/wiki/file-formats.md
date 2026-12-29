@@ -31,7 +31,7 @@ A project opened from another program's format is an import. `File › Save` the
 | `.mid`, `.midi` | `File › Open...` makes a new project. `File › Import › MIDI file...` and the Piano roll import into the current one | `File › Export › MIDI file...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `File › Open...` | No | Tracker modules (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). The instruments become Sampler channels with their samples, the song becomes pattern clips with its tempo changes, and `View › Tracker` edits the notes. Partial: effects such as slides, vibrato and arpeggios, envelopes and volume changes on a sounding note are listed in the import report |
 | `.wav` | As a sample or an audio clip. Its cue points and regions show as flags on the clip, and the clip menu's `Copy file markers to the Playlist` makes song markers of them | `File › Export › Wave file...`, 16-bit, 24-bit or 32-bit float | Optional dither, tempo information, loop markers and Playlist markers |
-| `.mp3` | As a sample or an audio clip | `File › Export › MP3 file...` | Constant bitrate |
+| `.mp3` | As a sample or an audio clip | `File › Export › MP3 file...` | Constant bitrate, or variable bitrate (VBR quality 0 to 9) |
 | `.ogg` | As a sample or an audio clip | `File › Export › OGG file...` | |
 | `.flac` | As a sample or an audio clip | `File › Export › FLAC file...`, compression 0 to 8 | Lossless at every level |
 | `.aif`, `.aiff` | As a sample or an audio clip | `File › Export › AIFF file...`, 16-bit or 24-bit | |
@@ -39,9 +39,12 @@ A project opened from another program's format is an import. `File › Save` the
 | `.wv` | As a sample | No | WavPack samples, as shipped in FL Studio's packs |
 | `.opus`, `.webm`, `.weba`, `.mka` | As a sample or an audio clip | No | Opus (Ogg Opus, also inside `.ogg`) and WebM / Matroska audio with Opus or Vorbis, read by LYNX SHARE itself on every system (no ffmpeg). A `.webm` or `.mkv` with a video track opens as a video instead |
 | `.sf2`, `.sf3` | Played by LYNX Soundfont. A preset also opens as a DirectWave program: `Open in DirectWave` or `Send to the selected DirectWave` in the Browser, or DirectWave's `Open program / bank...` | No | SoundFonts. As a DirectWave program the zones, loops, tuning, the volume envelope, the filter, the modulation envelope and the vibrato are mapped onto DirectWave's controls |
+| `.sfz` | Double-click in the Browser or a drop on the Channel rack (LYNX Soundfont), or DirectWave's `Open program / bank...` | No | SFZ instruments, with the samples the file names |
 | `.dwp`, `.dwb` | Double-click in the Browser, a drop on the Channel rack, or DirectWave's `Open program / bank...` | DirectWave's program and bank save | DirectWave programs and banks. The samples are looked for where DirectWave looks for them |
 | `.gig` | As a DirectWave channel | No | GigaStudio instruments: velocity layers, round robin, release-trigger samples, keyswitches, loops, tuning, the amp envelope and compressed samples. Filters, LFOs and crossfades are listed in the import report |
 | `.nki` | As a DirectWave channel, or DirectWave's `Open program / bank...` | No | Unprotected Kontakt instruments (Kontakt 1 to 8): zones, loops, tuning, round robin, release-trigger and key-switched groups. An instrument with scripts brings its samples and mapping. Protected libraries are refused and never decrypted: load Kontakt as a plugin for them |
+| `.exs` | As a DirectWave channel: a double-click in the Browser, a drop, or DirectWave's `Open program / bank...` | No | Logic's EXS24 / Sampler instruments |
+| `.dspreset` | As a DirectWave channel: a double-click in the Browser, a drop, or DirectWave's `Open program / bank...` | No | Decent Sampler presets |
 | `.ncw` | As a sample or an audio clip | No | Kontakt's compressed samples |
 | `.fst` | From the Browser | No | Preset of an FL Studio native plugin. Only for the plugins LYNX SHARE has an engine for |
 | `.fsc` | Piano roll and Event editor | Piano roll and Event editor | FL Studio score and automation file |

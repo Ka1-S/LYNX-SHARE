@@ -128,7 +128,7 @@ bool isAudio (const juce::File& f)
 
 bool isListed (const juce::File& f)
 {
-    return SampleLibrary::isSampleFile (f) || f.hasFileExtension ("mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;dspreset;exs;agr;mod;xm;s3m;it;mmp;mmpz"); // (round 190zb_c: + .dspreset, .exs, .agr; audio: core/SampleFiles.h, round 190vh)
+    return SampleLibrary::isSampleFile (f) || f.hasFileExtension ("mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;dspreset;exs;agr;mod;xm;s3m;it;mmp;mmpz;cnp"); // (round 190zb_c: + .dspreset, .exs, .agr; audio: core/SampleFiles.h, round 190vh)
 }
 
 constexpr int maxResults = 500;
@@ -200,7 +200,7 @@ Icon iconFor (const juce::File& f, bool folder)
         return Icon::audioFile;
     if (f.hasFileExtension ("mid;midi"))
         return Icon::pianoRoll;
-    if (f.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz")) // (round 190tx: LMMS projects)
+    if (f.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz;cnp")) // (round 190tx: LMMS projects; 192f: Cakewalk Next)
         return Icon::project;
     if (f.hasFileExtension ("fst;sf2;sf3;sfz;lynxpreset;fxp;fxb;vstpreset;adv;adg;dwp;dwb;gig;nki;dspreset;exs")) // (round 190hr: Live device / rack presets; round 190ii: sampler instruments; 190sx: Kontakt)
         return Icon::preset;
@@ -225,7 +225,7 @@ juce::String rowHint (const juce::File& f, bool folder, bool expanded)
                    ? tr ("MIDI file: [2xLMB] open it as a project  drag onto the Playlist (a clip), the Channel Rack or the Piano roll to import it")
                    : tr ("MIDI file: [2xLMB] open it as a project  drag onto the Channel Rack or the Piano roll to import it (onto the Playlist: "
                          "Playlist menu › \"MIDI files dropped on the Playlist become pattern clips\")");
-    if (f.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz"))
+    if (f.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz;cnp"))
         return tr ("Project: [2xLMB] open it");
     if (f.hasFileExtension ("lynxtrack") || (f.hasFileExtension ("fst") && f.getFullPathName().containsIgnoreCase ("Mixer presets")))
         return tr ("Mixer preset: [2xLMB] load it onto the selected mixer tracks  drag onto a mixer track (onto the empty mixer space: a new track)");
@@ -7089,7 +7089,7 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
                 onConvert (chosen);
         });
     }
-    else if (file.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz"))
+    else if (file.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz;cnp"))
         menu.addItem (tr ("Open project"), onOpenProject != nullptr, false, [this, file] { onOpenProject (file); });
     else if (file.hasFileExtension ("mid;midi"))
         menu.addItem (tr ("Open MIDI file"), onOpenProject != nullptr, false, [this, file] { onOpenProject (file); });
@@ -8349,7 +8349,7 @@ void BrowserComponent::openFile (const juce::File& file)
         return;
     }
 
-    if (file.hasFileExtension ("lynx;flp;als;flm;mid;midi;mod;xm;s3m;it;mmp;mmpz") && onOpenProject) // (round 190nw: tracker modules)
+    if (file.hasFileExtension ("lynx;flp;als;flm;mid;midi;mod;xm;s3m;it;mmp;mmpz;cnp") && onOpenProject) // (round 190nw: tracker modules)
         onOpenProject (file);
 }
 

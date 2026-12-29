@@ -30,7 +30,7 @@ Ein Projekt, das aus dem Format eines anderen Programms geöffnet wurde, ist ein
 | `.mid`, `.midi` | `Datei › Öffnen...` erzeugt ein neues Projekt. `Datei › Importieren › MIDI-Datei...` und das Piano Roll importieren ins aktuelle | `Datei › Exportieren › MIDI-Datei...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `Datei › Öffnen...` | Nein | Tracker-Module (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Die Instrumente werden zu Sampler-Kanälen mit ihren Samples, der Song wird zu Pattern-Clips mit seinen Tempowechseln, und `Ansicht › Tracker` bearbeitet die Noten. Teilweise: Effekte wie Slides, Vibrato und Arpeggios, Hüllkurven und Lautstärkeänderungen auf einer klingenden Note stehen im Importbericht |
 | `.wav` | Als Sample oder Audioclip. Seine Cue-Punkte und Regionen erscheinen als Fähnchen auf dem Clip, und `Marker der Datei in die Playlist kopieren` im Clip-Menü macht daraus Song-Marker | `Datei › Exportieren › Wave-Datei...`, 16-Bit, 24-Bit oder 32-Bit Float | Optional Dither, Tempoinformation, Loop-Marker und Playlist-Marker |
-| `.mp3` | Als Sample oder Audioclip | `Datei › Exportieren › MP3-Datei...` | Konstante Bitrate |
+| `.mp3` | Als Sample oder Audioclip | `Datei › Exportieren › MP3-Datei...` | Konstante Bitrate oder variable Bitrate (VBR-Qualität 0 bis 9) |
 | `.ogg` | Als Sample oder Audioclip | `Datei › Exportieren › OGG-Datei...` | |
 | `.flac` | Als Sample oder Audioclip | `Datei › Exportieren › FLAC-Datei...`, Kompression 0 bis 8 | Auf jeder Stufe verlustfrei |
 | `.aif`, `.aiff` | Als Sample oder Audioclip | `Datei › Exportieren › AIFF-Datei...`, 16-Bit oder 24-Bit | |
@@ -38,9 +38,12 @@ Ein Projekt, das aus dem Format eines anderen Programms geöffnet wurde, ist ein
 | `.wv` | Als Sample | Nein | WavPack-Samples, wie sie in den Packs von FL Studio mitkommen |
 | `.opus`, `.webm`, `.weba`, `.mka` | Als Sample oder Audioclip | Nein | Opus (Ogg Opus, auch in `.ogg`) und WebM- / Matroska-Audio mit Opus oder Vorbis, von LYNX SHARE selbst auf jedem System gelesen (kein ffmpeg). Eine `.webm` oder `.mkv` mit Videospur öffnet sich stattdessen als Video |
 | `.sf2`, `.sf3` | Wird von LYNX Soundfont gespielt. Ein Preset öffnet sich auch als DirectWave-Programm: `In DirectWave öffnen` oder `An das ausgewählte DirectWave senden` im Browser oder `Programm / Bank öffnen...` von DirectWave | Nein | SoundFonts. Als DirectWave-Programm werden Zonen, Loops, Stimmung, die Lautstärkehüllkurve, der Filter, die Modulationshüllkurve und das Vibrato auf die Regler von DirectWave übertragen |
+| `.sfz` | Doppelklick im Browser, ein Ablegen auf dem Channel Rack oder `Programm / Bank öffnen...` von DirectWave | Nein | SFZ-Instrumente mit den Samples, die die Datei nennt (gespielt von LYNX Soundfont) |
 | `.dwp`, `.dwb` | Doppelklick im Browser, ein Ablegen auf dem Channel Rack oder `Programm / Bank öffnen...` von DirectWave | Speichern von Programm und Bank in DirectWave | DirectWave-Programme und -Bänke. Die Samples werden dort gesucht, wo DirectWave sie sucht |
 | `.gig` | Als DirectWave-Kanal | Nein | GigaStudio-Instrumente: Velocity-Layer, Round Robin, Release-Trigger-Samples, Keyswitches, Loops, Stimmung, die Amp-Hüllkurve und komprimierte Samples. Filter, LFOs und Crossfades stehen im Importbericht |
 | `.nki` | Als DirectWave-Kanal oder über `Programm / Bank öffnen...` von DirectWave | Nein | Ungeschützte Kontakt-Instrumente (Kontakt 1 bis 8): Zonen, Loops, Stimmung, Round Robin, Release-Trigger- und Keyswitch-Gruppen. Ein Instrument mit Skripten bringt seine Samples und sein Mapping mit. Geschützte Bibliotheken werden abgelehnt und nie entschlüsselt: Lade für sie Kontakt als Plugin |
+| `.exs` | Doppelklick im Browser, ein Ablegen auf dem Channel Rack oder `Programm / Bank öffnen...` von DirectWave | Nein | EXS24-/Sampler-Instrumente aus Logic |
+| `.dspreset` | Doppelklick im Browser, ein Ablegen auf dem Channel Rack oder `Programm / Bank öffnen...` von DirectWave | Nein | Decent-Sampler-Presets |
 | `.ncw` | Als Sample oder Audioclip | Nein | Die komprimierten Samples von Kontakt |
 | `.fst` | Aus dem Browser | Nein | Preset eines nativen FL-Studio-Plugins. Nur für die Plugins, für die LYNX SHARE eine Engine hat |
 | `.fsc` | Piano Roll und Event-Editor | Piano Roll und Event-Editor | Score- und Automationsdatei von FL Studio |

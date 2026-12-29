@@ -10551,5 +10551,39 @@
 "Clique com o botão direito em um nó, em um pino ou em um cabo para obter esses menus.",
 "Saídas de áudio extras podem ir para outros inserts do mixer."
 ]
+},
+"fx-surround-panner": {
+"source": "b518b7f181",
+"intro": "O Surround Panner posiciona uma fonte ao redor do ouvinte, no anel à altura dos ouvidos de um layout 5.1 ou 7.1. Ele soma a entrada em mono e envia um sinal por canal, aos canais do Master (menu de saída do Master › Canais do Master (LYNX) em 5.1 ou mais) ou a uma sequência de inserts de bed feita com Base surround (LYNX). A fonte passa então a ser ouvida só por esses sinais. Quando não consegue enviar, por exemplo num Master estéreo, ele dobra os sinais para estéreo na própria saída, e continua panoramizando.",
+"controls": [
+[
+"Azimute",
+"Onde o som fica ao seu redor: 0° é a frente, -90° a esquerda, +90° a direita, 180° atrás. O radar à esquerda mostra a posição."
+],
+[
+"Espalhamento",
+"Espalha o som por todos os alto-falantes do anel; em 100 % todos o tocam igual."
+],
+[
+"5.1 / 7.1",
+"Os alto-falantes que o panner alimenta. O Master precisa de pelo menos esse número de canais."
+],
+[
+"Enviar para",
+"Master envia o sinal 1 ao canal 1 do Master, o sinal 2 ao canal 2 e assim por diante. Insert N envia os sinais ao insert N e aos seguintes, um por canal, antes dos efeitos e faders deles."
+],
+[
+"LFE",
+"Quanto do som também vai para o canal LFE (subwoofer)."
+],
+[
+"Nível",
+"O nível de cada sinal, de -24 dB a +12 dB."
+]
+],
+"tips": [
+"Para um bed, use o menu de um insert › Base surround (LYNX) e depois aponte Enviar para ao primeiro insert do bed.",
+"Os ganhos deslizam de um bloco de áudio ao próximo, então automatizar o Azimute gira o som sem cliques."
+]
 }
 }

@@ -34,7 +34,7 @@ LYNX SHARE menyerahkan tombol macOS, GNOME, dan KDE Plasma kepada sistem. Jika s
 | `Space` | Putar, atau berhenti dan kembali ke tempat pemutaran dimulai |
 | `Ctrl+Space` | Putar atau jeda |
 | `Shift+Space` | Putar, atau berhenti di awal song atau pattern |
-| `L` | Berpindah antara mode Pattern dan mode Song |
+| `L`, `Ctrl+L` | Berpindah antara mode Pattern dan mode Song (Ctrl+L seperti di FL Studio; Channel Rack, Piano Roll, dan Mixer memakai Ctrl+L untuk perintah mereka sendiri) |
 | `R` | Rekaman aktif atau mati |
 | `Shift+R` | Rekam audio sekarang: mengaktifkan insert terpilih dan merekam |
 | `Ctrl+M` | Metronom aktif atau mati |

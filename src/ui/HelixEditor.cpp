@@ -1156,7 +1156,7 @@ public:
         g.fillRect (getLocalBounds());
         const auto& t = page.tableOf (page.osc);
         const bool on = page.value (page.oscParam (w::osc::on)) > 0.5;
-        const auto pos = page.value (page.oscParam (w::osc::position));
+        const auto pos = w::safePosition (page.value (page.oscParam (w::osc::position))); // (a file's -0.5 or NaN: frame 0)
         auto r = getLocalBounds().toFloat().reduced (6.0f, 8.0f);
         constexpr int shown = 16;
         const int m = 8; // a smooth mip for drawing
@@ -1164,8 +1164,8 @@ public:
         const auto stepY = r.getHeight() * 0.55f / shown, stepX = r.getWidth() * 0.12f / shown;
         const auto waveH = r.getHeight() * 0.45f, waveW = r.getWidth() * 0.88f;
         const auto drawFrame = [&] (double framePos, juce::Colour c, float thick) {
-            const auto fpos = framePos * (w::frameCount - 1);
-            const auto f0 = std::min ((int) fpos, w::frameCount - 2);
+            const auto fpos = w::safePosition (framePos) * (w::frameCount - 1);
+            const auto f0 = std::clamp ((int) fpos, 0, w::frameCount - 2);
             const auto wgt = (float) (fpos - f0);
             const auto* a = t.frame (m, f0);
             const auto* b = t.frame (m, f0 + 1);
@@ -1186,7 +1186,7 @@ public:
             drawFrame ((double) k / (shown - 1), l.line.brighter (0.25f), 1.0f);
         drawFrame (pos, on ? l.accent : l.dim, 2.0f);
     }
-    void mouseDown (const juce::MouseEvent& e) override { startPos = page.value (page.oscParam (w::osc::position)), startY = e.y; }
+    void mouseDown (const juce::MouseEvent& e) override { startPos = w::safePosition (page.value (page.oscParam (w::osc::position))), startY = e.y; }
     void mouseDrag (const juce::MouseEvent& e) override
     {
         page.set (page.oscParam (w::osc::position), std::clamp (startPos + (startY - e.y) / 150.0, 0.0, 1.0));

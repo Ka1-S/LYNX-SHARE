@@ -190,9 +190,12 @@ struct Options
 const std::vector<int>& mp3Bitrates();  // kbps
 const std::vector<int>& oggBitrates();  // kbps (JUCE's Vorbis encoder's settings)
 const std::vector<int>& aacBitrates();  // kbps (Media Foundation's AAC encoder: 96, 128, 160, 192)
-// Round 190yw (G-audioExport:3.0): 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000 Hz (22.05 / 32 / 176.4 added);
-// round 192f (discussion #577): + 352800 and 384000, for the lossless formats (carriesRate)
+// Round 190yw (G-audioExport:3.0): 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000 Hz (22.05 / 32 / 176.4 added)
 const std::vector<double>& sampleRates();
+// Round 192f (#577, #548): + 352800 and 384000, for the lossless formats (carriesRate): what Convert audio files offers, and what
+// the realtime export writes on a device at that rate. The Export window, its saved settings and every offline render (the
+// song's export, --export, stems, Bounce, Freeze, Consolidate: clampedOffline) end at sampleRates()
+const std::vector<double>& fileRates();
 // Round 192f: whether a file of `format` can have this rate: above 192 kHz WAV, FLAC and AIFF, never MP3, Ogg or M4A
 bool carriesRate (Format format, double rate) noexcept;
 // ... every format `o` writes; and the rate its files get: `rate`, or half of it (384 → 192, 352.8 → 176.4 kHz) when one
@@ -294,6 +297,9 @@ bool midiExportWrites (const AutomationTarget& t) noexcept;
 std::string toText (const Options& o);
 Options fromText (const std::string& text);
 Options clamped (Options o);
+// Round 192f (#577): clamped() for a render of the song (the offline jobs: the Export window, --export, stems, Bounce, Freeze,
+// Consolidate): not above sampleRates(), as in 0.1.35.1. Only the realtime export keeps the device's own rate
+Options clampedOffline (Options o);
 // Issue #508 (round 190yr): the frames of silence written before the music (Options::leadSeconds at this rate; 0 = none)
 std::int64_t leadFrames (const Options& o, double sampleRate) noexcept;
 

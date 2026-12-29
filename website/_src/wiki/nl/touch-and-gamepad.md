@@ -8,7 +8,7 @@ Twee extra's van LYNX SHARE maken de app bespeelbaar zonder muis en toetsenbord.
 
 De Touch-modus is gemaakt voor laptops en tablets met een touchscreen. Een muis blijft werken zoals eerst.
 
-1. Als LYNX SHARE voor het eerst een vinger ziet, biedt het `Aanraakmodus aanzetten` aan. Je kunt ook `Beeld › Aanraakmodus` in de Simple-lay-out gebruiken, of de schakelaar in `Opties › LYNX-extra's...`.
+1. Als LYNX SHARE voor het eerst een vinger ziet, biedt het `Aanraakmodus aanzetten` aan. Je kunt ook `Beeld › Aanraakmodus` in de Eenvoudige lay-out gebruiken, of de schakelaar in `Opties › LYNX-extra's...`.
 2. Gebruik je vingers.
 
 | Gebaar | Wat het doet |
@@ -20,7 +20,7 @@ De Touch-modus is gemaakt voor laptops en tablets met een touchscreen. Een muis 
 | Twee vingers die samen bewegen | Scrolt de tijdlijn en de editor |
 | Knijpen | Zoomt de tijdlijn en de editor |
 
-In de [Simple-lay-out](/wiki/simple-layout/) maakt de Touch-modus ook de bedieningselementen vingergroot (hetzelfde als `Grote bedieningselementen (aanraakformaat)` in het menu `Beeld`). Het scrollen met twee vingers en het knijpen werken alleen in de Simple-lay-out. In de andere lay-outs heb je tikken, slepen en lang indrukken.
+In de [Eenvoudige lay-out](/wiki/simple-layout/) maakt de Touch-modus ook de bedieningselementen vingergroot (hetzelfde als `Grote bedieningselementen (aanraakformaat)` in het menu `Beeld`). Het scrollen met twee vingers en het knijpen werken alleen in de Eenvoudige lay-out. In de andere lay-outs heb je tikken, slepen en lang indrukken.
 
 Om noten met een vinger te spelen, zie het touchtoetsenbord in [MIDI-controllers](/wiki/midi-controllers/).
 
@@ -60,6 +60,6 @@ De koppeling werkt als elke andere [MIDI-controllerkoppeling](/wiki/midi-control
 
 ## Gerelateerd
 
-- [Simple-lay-out](/wiki/simple-layout/)
+- [Eenvoudige lay-out](/wiki/simple-layout/)
 - [MIDI-controllers](/wiki/midi-controllers/)
 - [Instellingen](/wiki/settings/)

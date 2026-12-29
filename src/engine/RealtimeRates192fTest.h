@@ -12,4 +12,6 @@ namespace lynx
 juce::String realtimeRates192fSelfTest (juce::String& log, const juce::File& keep = {});
 // 352.8 and 384 kHz offline: the Export window's WAV, FLAC and AIFF and their stems, Consolidate, a 384 kHz sample
 juce::String dxdRates192fSelfTest (juce::String& log);
+// a writer that stops before the end (JUCE's AIFF at 4 GB): the export and the stems say so, and the older file stays
+juce::String cutOff192fSelfTest (juce::String& log);
 }

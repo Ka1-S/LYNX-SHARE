@@ -1,6 +1,6 @@
 # Round 192a: sourced by viewcap192a.sh and closeslow192a.sh: LYNX's test plug-ins with a window in the four formats, and 0.1.35.1 as
 # published; sets work and REL_APP
-{ sudo apt-get update -q; sudo apt-get install -y -q python3-pil lv2-dev gdb; } > /dev/null 2>&1
+{ sudo apt-get update -q; sudo apt-get install -y -q python3-pil lv2-dev gdb dmsetup; } > /dev/null 2>&1
 work="$TMPDIR/testviews"; views="$work/seed"; mkdir -p "$work/rel" "$views/.lv2/lynx_test_view.lv2" "$views/.clap" "$views/.vst" "$views/.vst3/LYNX Test Crash.vst3/Contents/x86_64-linux"
 curl -fsSL -o "$TMPDIR/juce.tar.gz" https://github.com/juce-framework/JUCE/archive/refs/tags/8.0.4.tar.gz
 echo "0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005  $TMPDIR/juce.tar.gz" | sha256sum -c - || exit 2

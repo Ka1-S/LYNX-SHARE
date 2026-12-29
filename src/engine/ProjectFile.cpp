@@ -1,5 +1,6 @@
 #include "engine/ProjectFile.h"
 #include "core/FlpExport.h"
+#include "core/WavetableSynth.h"
 #include "core/NoteFinePitch.h"
 
 #include <cstring>
@@ -2538,6 +2539,8 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
         const auto values = juce::StringArray::fromTokens (c.getProperty ("modelParams", "").toString(), " ", "");
         for (int k = 0; k < values.size() && k < 8192; ++k) // (DrumSynth Live: 4562)
             def.modelParams.push_back (values[k].getFloatValue());
+        if (def.instrument == InstrumentKind::helix) // (a file's -0.5 or NaN: Helix's window crashed as it painted, 195r)
+            wt::safePositions (def.modelParams);
     }
     def.engineRev = (int) c.getProperty ("engineRev", 0);
     if (const auto encoded = c["pluginState"].toString(); encoded.isNotEmpty())
@@ -3254,6 +3257,8 @@ juce::String toJson (const Song& song, bool stampVersion)
         root->setProperty ("swing", projectNumber (song.swing, 1000.0f));
     if (song.swingEighths) // (issue #479, round 190yt: only when on, so every other file stays as it was)
         root->setProperty ("swingEighths", true);
+    if (song.sameSoundAtEveryRate) // (round 192f, core/RateOption.h: only when on)
+        root->setProperty ("sameSoundAtEveryRate", true);
     if (song.chanceSeed != 0)
         root->setProperty ("chanceSeed", (juce::int64) song.chanceSeed);
     if (! song.channelGroups.empty())
@@ -4462,6 +4467,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
     song.flAutomationPpq = juce::jlimit (0, 960, (int) root.getProperty ("flAutomationPpq", 0)); // (round 190tk)
     song.swing = juce::jlimit (0.0f, 1.0f, (float) (double) root.getProperty ("swing", 0.0));
     song.swingEighths = (bool) root.getProperty ("swingEighths", false); // (issue #479)
+    song.sameSoundAtEveryRate = (bool) root.getProperty ("sameSoundAtEveryRate", false); // (round 192f)
     song.chanceSeed = (std::uint32_t) (juce::int64) root.getProperty ("chanceSeed", 0);
     if (auto* groups = root["channelGroups"].getArray())
         for (const auto& name : *groups)

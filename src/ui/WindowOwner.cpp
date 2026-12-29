@@ -8,6 +8,7 @@
 #include "engine/StuckExport.h"
 #include "core/HostKeyGate.h"
 #include "ui/NativeChild.h"
+#include "ui/WindowPlaces.h"
 #include "ui/Workspace.h"
 #include "core/DockStack.h"
 #include "core/LayoutStyle.h"
@@ -34,6 +35,7 @@
 
 namespace juce
 {
+bool lynxSwitchedOff (const char* name); // (a JUCE fix's LYNX_FIX<n>=0, in a test only; cmake/LynxPatchJuce.cmake)
 extern int lynxMenuForegroundOverride; // (issue #541: cmake/LynxPatchJuce.cmake fix 610, juce_PopupMenu.cpp)
 int lynxStopProgressWindows(); // (round 192b: fix 682, juce_ThreadWithProgressWindow.cpp)
 extern void (*lynxProgressWindowTick) (ThreadWithProgressWindow&, uint32 stoppedForMs, double progress, const String& message);
@@ -1534,6 +1536,86 @@ void keepAboveMainWindow (juce::Component& window)
     applyOwnership (window);
 }
 
+namespace
+{
+bool proportionOn = true;
+}
+void setKeepsProportionForTest (bool on) { proportionOn = on; }
+bool keepsProportionNow() noexcept { return proportionOn; }
+
+juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juce::Point<int> room, bool kept)
+{
+    const juce::Point<int> cut (juce::jmin (size.x, room.x), juce::jmin (size.y, room.y));
+    const auto* keeps = dynamic_cast<KeepsProportion*> (&window);
+    if (keeps == nullptr || ! proportionOn)
+        return cut;
+    const auto page = keeps->proportionPage();
+    auto* resizable = dynamic_cast<juce::ResizableWindow*> (&window);
+    if (cut == size && ! (kept && page.always))
+    {
+        const auto* limits = kept && resizable != nullptr ? resizable->getConstrainer() : nullptr;
+        return limits == nullptr ? cut : juce::Point<int> (juce::jmax (cut.x, juce::jmin (limits->getMinimumWidth(), room.x)), juce::jmax (cut.y, juce::jmin (limits->getMinimumHeight(), room.y)));
+    }
+    juce::BorderSize<int> border;
+    if (resizable != nullptr)
+        border = resizable->getContentComponentBorder();
+    const auto besideX = border.getLeftAndRight(), besideY = border.getTopAndBottom() + page.fixedHeight;
+    if (page.width <= 0 || page.height <= 0)
+        return cut;
+    const auto factorIn = [&] (juce::Point<int> s) { return juce::jmin ((s.x - besideX) / (double) page.width, (s.y - besideY) / (double) page.height); };
+    auto factor = factorIn (cut);
+    if (kept && page.most > 0.0)
+        factor = juce::jmin (juce::jlimit (page.least, page.most, factor), factorIn (room));
+    if (factor <= 0.0)
+        return cut;
+    const juce::Point<int> fitted (juce::jmin (room.x, juce::roundToInt (page.width * factor) + besideX), juce::jmin (room.y, juce::roundToInt (page.height * factor) + besideY));
+    return cut == size && std::abs (size.x - fitted.x) <= 2 && std::abs (size.y - fitted.y) <= 2 ? size : fitted; // (a rounding of the kept size)
+}
+
+namespace
+{
+const juce::Identifier wantedWidth ("lynxWantedWidth"), wantedHeight ("lynxWantedHeight"), fittedWidth ("lynxFittedWidth"), fittedHeight ("lynxFittedHeight");
+}
+
+ShownPage shownPage (const juce::Component& window)
+{
+    const auto* keeps = dynamic_cast<const KeepsProportion*> (&window);
+    if (keeps == nullptr)
+        return {};
+    const auto page = keeps->proportionPage();
+    if (page.width <= 0 || page.height <= 0)
+        return {};
+    juce::BorderSize<int> border;
+    if (auto* resizable = dynamic_cast<const juce::ResizableWindow*> (&window))
+        border = resizable->getContentComponentBorder();
+    return { { page.width, page.height }, { border.getLeftAndRight(), border.getTopAndBottom() + page.fixedHeight }, page.kind };
+}
+
+juce::Point<int> wantedSize (const juce::Component& window)
+{
+    const auto& p = window.getProperties();
+    const juce::Point<int> now (window.getWidth(), window.getHeight());
+    // (a window manager may round by a pixel or two)
+    if (! p.contains (wantedWidth) || std::abs ((int) p[fittedWidth] - now.x) > 2 || std::abs ((int) p[fittedHeight] - now.y) > 2)
+        return now;
+    return { (int) p[wantedWidth], (int) p[wantedHeight] };
+}
+
+void noteFitted (juce::Component& window, juce::Point<int> wanted, juce::Point<int> fitted)
+{
+    auto& p = window.getProperties();
+    if (wanted == fitted || ! proportionOn)
+    {
+        for (const auto& name : { wantedWidth, wantedHeight, fittedWidth, fittedHeight })
+            p.remove (name);
+        return;
+    }
+    p.set (wantedWidth, wanted.x);
+    p.set (wantedHeight, wanted.y);
+    p.set (fittedWidth, fitted.x);
+    p.set (fittedHeight, fitted.y);
+}
+
 void fitWindowOnScreen (juce::Component& window)
 {
     if (! window.isOnDesktop() || ! window.isVisible() || nativechild::isAttached (window)) // (docked: placed in the workspace)
@@ -1559,14 +1641,17 @@ void fitWindowOnScreen (juce::Component& window)
     auto content = bounds;
     if (resizable != nullptr && resizable->isResizable())
     {
-        auto w = juce::jmin (content.getWidth(), area.getWidth() - frame.getLeftAndRight());
-        auto h = juce::jmin (content.getHeight(), area.getHeight() - frame.getTopAndBottom());
+        const auto keeps = proportionOn && dynamic_cast<KeepsProportion*> (&window) != nullptr;
+        const juce::Point<int> now (content.getWidth(), content.getHeight()), wanted = keeps ? wantedSize (window) : now;
+        auto [w, h] = sizeWithin (window, wanted, { area.getWidth() - frame.getLeftAndRight(), area.getHeight() - frame.getTopAndBottom() }, wanted != now);
         if (auto* limits = resizable->getConstrainer())
         {
             w = juce::jmax (w, limits->getMinimumWidth());
             h = juce::jmax (h, limits->getMinimumHeight());
         }
         content.setSize (juce::jmax (1, w), juce::jmax (1, h));
+        if (keeps)
+            noteFitted (window, wanted, { content.getWidth(), content.getHeight() });
     }
     const auto outer = frame.addedTo (content);
     const auto placed = windowfit::place ({ outer.getX(), outer.getY(), outer.getWidth(), outer.getHeight() },
@@ -2289,6 +2374,11 @@ juce::Rectangle<int> dockedFit (juce::Component& window, juce::Rectangle<int> r,
         auto best = r.withSize ((int) std::floor (r.getWidth() * factor), (int) std::floor (r.getHeight() * factor));
         c->checkBounds (best, old, { -(1 << 20), -(1 << 20), 1 << 21, 1 << 21 }, false, false, true, true);
         best.setPosition (old.getPosition());
+        if (keepsProportionNow() && dynamic_cast<KeepsProportion*> (&window) != nullptr) // (round 192c: the page's own proportion)
+        {
+            const auto size = sizeWithin (window, { old.getWidth(), old.getHeight() }, { area.getWidth(), area.getHeight() });
+            best = old.withSize (juce::jmax (size.x, c->getMinimumWidth()), juce::jmax (size.y, c->getMinimumHeight()));
+        }
         if (! fits (best) || best.isEmpty())
             best = shrunk (true, true);
         for (const auto [bottom, right] : { std::pair { true, false }, std::pair { false, true } })
@@ -2334,7 +2424,7 @@ namespace
 {
 bool fix191On()
 {
-    static const bool on = juce::SystemStats::getEnvironmentVariable ("LYNX_FIX191", {}).trim() != "0";
+    static const bool on = ! juce::lynxSwitchedOff ("LYNX_FIX191");
     return on;
 }
 
@@ -2440,7 +2530,7 @@ bool appInFront()
 
 bool appLeftFront()
 {
-    static const bool off = juce::SystemStats::getEnvironmentVariable ("LYNX_FIX610", {}) == "0";
+    static const bool off = juce::lynxSwitchedOff ("LYNX_FIX610");
     struct State
     {
         bool seenInFront = false;
@@ -2467,6 +2557,148 @@ bool appLeftFront()
 #else
     return true;
 #endif
+}
+
+// round 192b
+namespace
+{
+juce::FileChooserDialogBox* openBuiltInDialog()
+{
+    auto* modal = juce::ModalComponentManager::getInstanceWithoutCreating();
+    return modal != nullptr ? dynamic_cast<juce::FileChooserDialogBox*> (modal->getModalComponent (0)) : nullptr;
+}
+
+// Escape cancels the built-in dialog while its name field has the keyboard too: the field used the key up, and the Cancel
+// button's shortcut never saw it.
+void escapeCancels (juce::Component& part, juce::FileChooserDialogBox& box)
+{
+    for (auto* child : part.getChildren())
+        if (auto* field = dynamic_cast<juce::TextEditor*> (child))
+            field->onEscapeKey = [safe = juce::Component::SafePointer<juce::FileChooserDialogBox> (&box)] {
+                if (safe != nullptr)
+                    safe->setVisible (false); // (what its Cancel button does)
+            };
+        else
+            escapeCancels (*child, box);
+}
+
+#if JUCE_LINUX || JUCE_BSD
+// The window a dialog opened now belongs to: the dialog that blocks the others, else the one with the keyboard focus, the
+// active one, the main window (no menus, tooltips or minimised windows; a docked window's is the main window). May be null.
+juce::Component* fileDialogOwner()
+{
+    const auto windowOf = [] (juce::Component* c) -> juce::Component* {
+        auto* top = c != nullptr ? c->getTopLevelComponent() : nullptr;
+        if (top != nullptr && nativechild::isAttached (*top))
+            top = mainWindow().getComponent();
+        auto* peer = top != nullptr ? top->getPeer() : nullptr;
+        if (peer == nullptr || ! top->isShowing() || top->getBounds().isEmpty() || peer->isMinimised()
+            || (peer->getStyleFlags() & juce::ComponentPeer::windowIsTemporary) != 0)
+            return nullptr;
+        return top;
+    };
+    if (auto* modal = juce::ModalComponentManager::getInstanceWithoutCreating())
+        for (int i = 0; i < modal->getNumModalComponents(); ++i)
+            if (auto* window = windowOf (modal->getModalComponent (i)))
+                return window;
+    if (auto* window = windowOf (juce::Component::getCurrentlyFocusedComponent()))
+        return window;
+    if (auto* window = windowOf (juce::TopLevelWindow::getActiveTopLevelWindow()))
+        return window;
+    return windowOf (mainWindow().getComponent());
+}
+
+// An open file dialog and the window it belongs to. A window that closes while its dialog is open hands it to the main window.
+class FileDialogTie final : public juce::ComponentListener
+{
+public:
+    explicit FileDialogTie (juce::Component* w) : before (windowhints::childProcesses()) { follow (w); }
+    ~FileDialogTie() override { follow (nullptr); }
+
+    // the dialog has been launched
+    void launched()
+    {
+        if (owner == nullptr)
+            return;
+        box = openBuiltInDialog();
+        if (box == nullptr)
+            for (const auto id : windowhints::childProcesses())
+                if (std::find (before.begin(), before.end(), id) == before.end())
+                    program.ids.push_back (id);
+        tie();
+    }
+
+private:
+    void componentBeingDeleted (juce::Component&) override { handOver(); }
+    void componentVisibilityChanged (juce::Component& c) override
+    {
+        if (! c.isVisible())
+            handOver();
+    }
+
+    void follow (juce::Component* w)
+    {
+        if (owner != nullptr)
+            owner->removeComponentListener (this);
+        owner = w;
+        if (owner != nullptr)
+            owner->addComponentListener (this);
+    }
+
+    void handOver()
+    {
+        auto* main = mainWindow().getComponent();
+        follow (main != owner && main != nullptr && main->isShowing() ? main : nullptr);
+        tie();
+    }
+
+    // LYNX's own dialog, or the dialog program's window, to the owner
+    void tie()
+    {
+        if (owner == nullptr)
+            return;
+        if (box != nullptr)
+            windowhints::setDialogOwner (*box, *owner);
+        else if (! program.ids.empty())
+        {
+            search = std::make_shared<const windowhints::DialogProcesses> (program); // (ends the search for an earlier owner)
+            windowhints::followDialogProgram (*owner, search);
+        }
+    }
+
+    juce::Component* owner = nullptr;
+    juce::Component::SafePointer<juce::FileChooserDialogBox> box;
+    std::vector<unsigned long> before;    // LYNX's child processes just before the launch
+    windowhints::DialogProcesses program; // zenity / kdialog, started by this launch
+    std::shared_ptr<const windowhints::DialogProcesses> search; // the search for its window: over with the dialog
+};
+#endif
+} // namespace
+
+bool fileDialogOwnerOff()
+{
+    const auto is = [] (const char* name, const char* value) { return juce::SystemStats::getEnvironmentVariable (name, {}) == value; };
+    return is ("LYNX_DIALOG_OWNER", "0") && is ("LYNX_TEST_MODE", "1");
+}
+
+void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void (const juce::FileChooser&)> callback)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    if (auto* owner = fileDialogOwnerOff() ? nullptr : fileDialogOwner())
+    {
+        auto tie = std::make_shared<FileDialogTie> (owner); // (lives as long as the chooser keeps the callback)
+        chooser.launchAsync (flags, [tie, callback = std::move (callback)] (const juce::FileChooser& done) mutable {
+            tie.reset();
+            if (callback)
+                callback (done);
+        });
+        tie->launched();
+    }
+    else
+   #endif
+        chooser.launchAsync (flags, std::move (callback));
+    if (auto* box = openBuiltInDialog())
+        escapeCancels (*box, *box);
 }
 
 } // namespace lynx

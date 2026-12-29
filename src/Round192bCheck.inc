@@ -18,6 +18,7 @@
     //     page looks the same with it (src/BasePictures192bCheck.inc).
     //  M. what a native plugin writes on a button is inside the button. (L, a line of its own: a lit button's text has 4.5:1.)
     //  N. Toxic Biohazard's emblem lies over no knob.
+    //  O. the switch LYNX_DIALOG_OWNER=0 (untied file dialogs, for a comparison) counts in a test only.
     //  H. Linux with LYNX_DOCKED_PLUGINS=1, with the X server's mouse (XTEST): LYNX Tune docked in the main window of a
     //     1080p screen at 125 and 150 % lies inside the desktop, follows the mouse by its title bar, is made smaller and larger
     //     by its corner, and opens as a window of its own with "Detach new plugin windows".
@@ -968,6 +969,26 @@
                    juce::String (litTexts) + " texts" + (faint.isEmpty() ? juce::String() : ", " + juce::String (faint.size()) + " below: " + faint.joinIntoString ("; ")));
             check ("M every button's text is inside it, not cut at the top or bottom", cut.isEmpty() && buttonTexts > 100, juce::String (buttonTexts) + " texts" + (cut.isEmpty() ? juce::String() : ": " + cut.joinIntoString ("; ")));
             check ("N Toxic Biohazard's emblem leaves the knobs free", covered.isEmpty() && knobsSeen > 40, juce::String (knobsSeen) + " knobs" + (covered.isEmpty() ? juce::String() : ": " + covered.joinIntoString (", ")));
+            {
+                // O. the switch that brings the untied file dialogs back counts in a test only
+                const auto env = [] (const char* name) { return juce::SystemStats::getEnvironmentVariable (name, {}); };
+                const auto setEnv = [] (const char* name, const juce::String& value) {
+                   #if JUCE_WINDOWS
+                    _putenv_s (name, value.toRawUTF8());
+                   #else
+                    value.isEmpty() ? unsetenv (name) : setenv (name, value.toRawUTF8(), 1);
+                   #endif
+                };
+                const auto offWith = [&] (const juce::String& value, const juce::String& testMode) {
+                    setEnv ("LYNX_DIALOG_OWNER", value);
+                    setEnv ("LYNX_TEST_MODE", testMode);
+                    return env ("LYNX_DIALOG_OWNER") == value && env ("LYNX_TEST_MODE") == testMode ? (int) fileDialogOwnerOff() : -1;
+                };
+                const auto valueBefore = env ("LYNX_DIALOG_OWNER"), modeBefore = env ("LYNX_TEST_MODE");
+                check ("O LYNX_DIALOG_OWNER=0 alone is ignored, with LYNX_TEST_MODE=1 it counts",
+                       offWith ("0", {}) == 0 && offWith ("0", "0") == 0 && offWith ("0", "1") == 1 && offWith ({}, "1") == 0 && offWith ("1", "1") == 0);
+                offWith (valueBefore, modeBefore);
+            }
         }
 
        #if JUCE_LINUX

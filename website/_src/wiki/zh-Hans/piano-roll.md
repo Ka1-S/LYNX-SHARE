@@ -87,7 +87,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ### 目前还没有的功能
 
-- 不能输入休止。FL Studio 中用来跳过一步或后退一步的数字小键盘按键，LYNX SHARE 里还没有。要留出空隙，请先关闭步进编辑，点击标尺移动位置，再重新打开。
+- 要输入休止，请按 `Numpad *`：跳过一步。`Numpad /` 后退一步。与 FL Studio 相同，两者都在走带停止时有效。
 - 没有用于音符长度或连音的按键。请之后在钢琴卷帘中修改音符的长度。
 
 另见[录制音符](/wiki/recording/#recording-notes)。

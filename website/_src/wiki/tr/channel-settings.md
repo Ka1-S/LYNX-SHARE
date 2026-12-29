@@ -13,7 +13,7 @@ review: machine-translated, native review due in 0.1.36 (round 190yq)
 
 Barındırılan bir plugin'i olan kanal, bunun yerine plugin'in kendi penceresini açar. Böyle bir kanalda `Çeşitli fonksiyonlar...` yalnızca `Çeşitli fonksiyonlar` sayfasını içeren bir pencere açar.
 
-`Görünüm › Tüm kanal düzenleyicilerini hizala` (`Shift+F12`) açık her kanal penceresini odaktaki pencerenin yerine taşır. Clip-launch ve Simple düzenlerinde bu öğe `Görünüm › Pencereler ve araçlar` altındadır.
+`Görünüm › Tüm kanal düzenleyicilerini hizala` (`Shift+F12`) açık her kanal penceresini odaktaki pencerenin yerine taşır. Klip başlatma ve Basit iş akışlarında bu öğe `Görünüm › Pencereler ve araçlar` altındadır.
 
 ## Başlık şeridi
 

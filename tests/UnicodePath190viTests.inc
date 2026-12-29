@@ -216,6 +216,7 @@ inline const std::vector<Allowed>& allowList()
         { "core/LynxVerbs.cpp", "std::fopen (f, \"r\")", "LYNX_VERB_FIT fitting harness only (not in builds), its file named by an environment variable" },
         { "core/SearchIndex.cpp", "opendir (folder.c_str())", "the POSIX branch (#ifndef _WIN32): paths are UTF-8 bytes there" },
         { "platform/ChildHygiene.cpp", "::opendir (\"/proc/self/fd\")", "Linux only, a fixed ASCII path" },
+        { "ui/WindowHintsX11.cpp", "::opendir (\"/proc\")", "Linux only, a fixed ASCII path (192b's childProcesses)" },
         { "platform/PrefaultMemory.h", "std::fopen (\"/proc/self/maps\"", "Linux only, a fixed ASCII path" },
         { "core/PortableUpdate.cpp", "std::ofstream out (file,", "file is a const std::filesystem::path& (built with utf8Path = upath::fromUtf8)" },
         { "core/PortableUpdate.cpp", "std::ifstream in (file,", "file is a const std::filesystem::path& (built with utf8Path = upath::fromUtf8)" },

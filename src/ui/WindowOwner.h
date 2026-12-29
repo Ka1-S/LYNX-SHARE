@@ -54,6 +54,35 @@ struct DockedSizing
     virtual ~DockedSizing() = default;
     virtual juce::ComponentBoundsConstrainer* dockedLimits() = 0; // nullptr: a fixed size
 };
+// Round 192c: a window whose page has a fixed proportion (a channel's). Where it has to be smaller than it
+// is, on a small screen or in a small workspace, it takes the page's proportion: one side made smaller alone left a strip
+// of the window empty beside the page.
+struct KeepsProportion
+{
+    virtual ~KeepsProportion() = default;
+    struct Page
+    {
+        int width = 0, height = 0, fixedHeight = 0; // (fixedHeight: bars of the content that do not scale)
+        bool always = false; // the user cannot give the window another proportion either
+        double least = 0.0, most = 0.0; // the page's smallest and largest scale (0: none of its own)
+        juce::String kind {}; // what the page belongs to (a channel's instrument): a kept size is for that alone
+    };
+    virtual Page proportionPage() const = 0;
+};
+// The size of `window` (now `size`, its own title bar and border in it) within `room`; a window without a page of a
+// fixed proportion: each side on its own. No change where it fits; with `kept` (a size remembered from an earlier time, which
+// may be another effect's in the slot) one that fits takes the proportion too when the window has no other (Page::always),
+// and none is smaller than the window may be.
+juce::Point<int> sizeWithin (juce::Component& window, juce::Point<int> size, juce::Point<int> room, bool kept = false);
+// The size that was asked for, by the user or by the page, before `window` was fitted to its screen or its page's proportion;
+// its size now when nothing was fitted, or when it has got another size since. This one is remembered, and every fit begins
+// with it: a fitted size that was fitted again made the windows of a slot smaller with each effect put there.
+juce::Point<int> wantedSize (const juce::Component& window);
+void noteFitted (juce::Component& window, juce::Point<int> wanted, juce::Point<int> fitted); // (before the window gets that size)
+// (tests: off = as 0.1.35.1 and round 192c's first repair, each side on its own and the edge's drag without the system's
+// title bar, for a red beside the green)
+void setKeepsProportionForTest (bool on);
+bool keepsProportionNow() noexcept;
 // Where `window` (now at `r`) goes inside `area` (the same coordinates); no change when it fits.
 juce::Rectangle<int> dockedFit (juce::Component& window, juce::Rectangle<int> r, juce::Rectangle<int> area);
 // A docked window (a native child of the workspace, or drawn by the main window) fitted now; false when it is not docked
@@ -194,6 +223,16 @@ void activateMainWindow();
 bool isOwnedByMainWindow (juce::Component& window);
 // True when `window` is above the main window in the z-order (Windows; elsewhere: isOwnedByMainWindow).
 bool isAboveMainWindow (juce::Component& window);
+
+// Round 192b, Linux: a file dialog belongs to the window it was opened from. A click on that window (the Export window, Settings,
+// a plugin's...) put the dialog behind it, and LYNX, which takes no input while JUCE's built-in dialog is open, looked dead.
+// ui/FileChoosers.h launches every chooser of the UI through this: chooser.launchAsync, with the dialog kept above the window
+// that was in use. JUCE's built-in dialog is transient for it, and so is the window of the zenity / kdialog this launch started,
+// once it is up (X11 and XWayland; a dialog that is a Wayland window can't be tied to an X11 one). Windows' own dialog has
+// its owner from JUCE and macOS' panel is above every window: launchAsync alone there. LYNX_DIALOG_OWNER=0 with LYNX_TEST_MODE=1: as before.
+// Everywhere: Escape cancels the built-in dialog while its name field has the keyboard too (the field used the key up).
+void launchFileDialog (juce::FileChooser& chooser, int flags, std::function<void (const juce::FileChooser&)> callback);
+bool fileDialogOwnerOff(); // (that switch: in a test only, a variable left on somebody's computer changes nothing)
 
 // Keeps a top-level window reachable (round 163, UI zoom 150%+): a resizable window larger than its screen shrinks
 // to it, and the window moves so its title bar and close button are on the screen. keepAboveMainWindow does it the

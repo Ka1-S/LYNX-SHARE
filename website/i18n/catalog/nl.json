@@ -219,5 +219,6 @@
 "c.fx-soundboard": "Resonerend lichaam: de ingang laat een bank gestemde modi klinken, opgesteld als een balk, marimbastaaf, snaar, membraan, plaat, pijp of buis.",
 "c.fx-platter": "Plaatslijtage-effect: naaldvolgfout en pinch-vervorming op twee banden van de ingang, plus oppervlaktekraken.",
 "c.fx-timeprism": "Spectrale delay en freezer: elke frequentie krijgt een eigen delaytijd, met tilt, spray, shift, feedback en een freezer die het geluid vasthoudt.",
-"c.fx-harmonia": "Spectrale resonator: de ingang prikkelt tot 256 partialen van een gekozen frequentie, met stretch, shift, damping, modulatie en unison."
+"c.fx-harmonia": "Spectrale resonator: de ingang prikkelt tot 256 partialen van een gekozen frequentie, met stretch, shift, damping, modulatie en unison.",
+"c.fx-surround-panner": "Plaatst een geluid op een 5.1- of 7.1-luidsprekerring en stuurt per kanaal één signaal naar een surround-Master of naar een groep inserts, met Spreiding en een LFE-send."
 }

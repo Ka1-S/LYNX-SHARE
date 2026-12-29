@@ -206,6 +206,20 @@ void addGrossBeat (Table& table)
         p.state = bank;
         list.push_back (std::move (p));
     }
+    // round 195g: LYNX's themed banks, each a whole set of slots, with the pair of slots that shows it off selected
+    for (const auto& b : grossbeat::factoryBanks())
+    {
+        Preset p;
+        p.name = b.name;
+        p.folder = "Slot banks"; // (shown translated: TR_NOOP ("Slot banks"))
+        char v[32];
+        std::snprintf (v, sizeof (v), "#%.9g", (double) grossbeat::paramFromRaw (0, b.timeSlot));
+        p.values.emplace_back ("Time slot", v);
+        std::snprintf (v, sizeof (v), "#%.9g", (double) grossbeat::paramFromRaw (1, b.volumeSlot));
+        p.values.emplace_back ("Volume slot", v);
+        p.state = grossbeat::withState ({}, b.state);
+        list.push_back (std::move (p));
+    }
 }
 
 #include "core/EffectBanks190sn.inc"

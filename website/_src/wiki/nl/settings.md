@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De pagina General van het venster Settings, met de paginatabs bovenaan](/assets/img/wiki/settings-general.webp)
 
-Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Bestanden, LYNX extras, Project en Info. De eerste zes horen bij het programma. Project en Info horen bij het geopende project en worden ermee opgeslagen. Elke pagina heeft een eigen item bovenaan het menu `Opties`.
+Het venster Instellingen heeft negen pagina's: MIDI, Audio, Algemeen, Bestanden, Thema, Project en Info in de volgorde van FL Studio, daarna de eigen pagina's Ableton Link en LYNX extras. Een versie met de Downloader heeft ook de pagina Downloader. Project en Info horen bij het geopende project en worden ermee opgeslagen; de andere pagina's horen bij het programma. Elke pagina heeft een eigen item bovenaan het menu `Opties`.
 
 ## Een instelling wijzigen
 
@@ -99,7 +99,7 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 
 ## LYNX extras
 
-`Opties › LYNX-extra's...`. De eigen toevoegingen van LYNX SHARE op één plek. Enkele die alleen het uiterlijk veranderen staan standaard aan, net als een paar kleine toevoegingen: MIDI-bestanden die op de Playlist worden neergezet worden patternclips, de gain-greep van een clip blijft in beeld, nieuwe Clip-launch-projecten krijgen een mixertrack voor elke track, de lijst Recent en één rij per plugin in de pluginlijsten, de MIDI-voorbeluistering, het aanvullen met Tab en Recente downloads in de Browser, en in de Clip-launch-lay-out volgt neergezette audio het tempo. Twee die aan staan veranderen het geluid: uitgerekte patternclips herhalen hun pattern, en in de Simple-lay-out neemt een neergezette loop het tempo en de toonsoort uit zijn audio over. De rest staat uit. **FL-exact** zet elke extra uit, behalve twee die FL Studio ook heeft: Esc sluit het venster met focus, en het startscherm. **Recommended** zet elk terug op zijn standaard. Elke schakelaar is dezelfde instelling als in het menu of op de pagina die zijn regel noemt, en de regel van elke schakelaar die standaard aan staat zegt dat.
+`Opties › LYNX-extra's...`. De eigen toevoegingen van LYNX SHARE op één plek. Enkele die alleen het uiterlijk veranderen staan standaard aan, net als een paar kleine toevoegingen: MIDI-bestanden die op de Playlist worden neergezet worden patternclips, de gain-greep van een clip blijft in beeld, nieuwe Clipstart-projecten krijgen een mixertrack voor elke track, de lijst Recent en één rij per plugin in de pluginlijsten, de MIDI-voorbeluistering, het aanvullen met Tab en Recente downloads in de Browser, en in de Clipstart-lay-out volgt neergezette audio het tempo. Twee die aan staan veranderen het geluid: uitgerekte patternclips herhalen hun pattern, en in de Eenvoudige lay-out neemt een neergezette loop het tempo en de toonsoort uit zijn audio over. De rest staat uit. **FL-exact** zet elke extra uit, behalve twee die FL Studio ook heeft: Esc sluit het venster met focus, en het startscherm. **Recommended** zet elk terug op zijn standaard. Elke schakelaar is dezelfde instelling als in het menu of op de pagina die zijn regel noemt, en de regel van elke schakelaar die standaard aan staat zegt dat.
 
 | Instelling | Wat het doet |
 |---|---|
@@ -121,8 +121,8 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Aan. Met meerdere kanalen geselecteerd in het Channel Rack beweegt de knop op elk van hen |
 | `Knoppen en muteschakelaars van een geselecteerd kanaal veranderen alle geselecteerde kanalen (LYNX)` | Uit. Hetzelfde zonder `Shift`, ook voor een reset en de muteschakelaar, zoals in de mixer van Ableton Live |
 | `Recente downloads in de Browser (LYNX)` | Aan. De Browser toont de audiobestanden die in je map Downloads aankomen, elk met een knop `Analyseren`, en een melding biedt aan een nieuw bestand te analyseren. Zie [Browser](/wiki/browser/#recent-downloads) |
-| `Audio die in de Clip-launch-indeling wordt gesleept volgt het tempo` | Aan. Audio die in de Clip-launch-lay-out wordt neergezet, wordt gewarpt naar het tempo van het project (Auto-warp), in dezelfde stap voor ongedaan maken als het neerzetten |
-| `Audio die op de Playlist wordt gesleept volgt het tempo (Pattern-indeling, LYNX)` | Uit. Hetzelfde in de Pattern-lay-out, waar FL Studio een neergezette clip laat zoals hij is |
+| `Audio die in de Clipstart-lay-out wordt gesleept volgt het tempo` | Aan. Audio die in de Clipstart-lay-out wordt neergezet, wordt gewarpt naar het tempo van het project (Auto-warp), in dezelfde stap voor ongedaan maken als het neerzetten |
+| `Audio die op de Playlist wordt gesleept volgt het tempo (Pattern-lay-out, LYNX)` | Uit. Hetzelfde in de Pattern-lay-out, waar FL Studio een neergezette clip laat zoals hij is |
 
 ## Project
 

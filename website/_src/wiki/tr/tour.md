@@ -84,7 +84,7 @@ Browser, masaüstünün arka planıdır: yan tarafta yerleşik kalır ve diğer 
 - `Nasıl kullanılır...` pencerenin yardım kartını açar, `Wiki sayfası` ise dahili bir plugin'in sayfasını açar.
 - `Tura çık` ana pencerelerin turunu başlatır.
 
-`Yardım › Ana pencerelerin turu` düzenin altı durağında sırayla durur: Pattern düzeninde Browser, Channel rack, Piano roll, Playlist, Mixer ve ipucu çubuğu. `Geri`, `Sonraki` ve `Turu atla` turda ilerletir. İlk açılış karşılama kartından sonra LYNX SHARE turu bir kez önerir.
+`Yardım › Ana pencerelerin turu` düzenin altı durağında sırayla durur: Pattern iş akışında Browser, Channel rack, Piano roll, Playlist, Mixer ve ipucu çubuğu. `Geri`, `Sonraki` ve `Turu atla` turda ilerletir. İlk açılış karşılama kartından sonra LYNX SHARE turu bir kez önerir.
 
 Araç rehberi komut paletinde de vardır (`?`). Bir tuşu yoktur, bu yüzden FL Studio'nun tuşları olduğu gibi kalır; kısayol düzenleyicisinde ona bir tuş verebilirsiniz.
 

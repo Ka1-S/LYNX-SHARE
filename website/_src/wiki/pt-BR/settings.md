@@ -4,7 +4,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A página General da janela Configurações, com as abas de página ao longo do topo](/assets/img/wiki/settings-general.webp)
 
-A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, LYNX extras, Project e Info. As seis primeiras pertencem ao programa. Project e Info pertencem ao projeto aberto e são salvas com ele. Cada página tem a própria entrada no alto do menu `Opções`.
+A janela Configurações tem nove páginas: MIDI, Audio, General, Files, Theme, Project e Info, na ordem do FL Studio, e depois as próprias Ableton Link e LYNX extras. Uma versão com o Downloader ganha também a página Downloader. Project e Info pertencem ao projeto aberto e são salvas com ele; as outras páginas pertencem ao programa. Cada página tem a própria entrada no alto do menu `Opções`.
 
 ## Mudar uma configuração
 

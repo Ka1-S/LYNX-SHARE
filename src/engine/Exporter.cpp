@@ -415,7 +415,7 @@ ExportJob::ExportJob (const Song& song, const ExportSettings& s, const juce::Fil
 
 ExportJob::ExportJob (const Song& project, const Options& o, const juce::File& file)
     : engine (std::make_unique<AudioEngine> (false)),
-      options (clamped (o)),
+      options (clampedOffline (o)), // (round 192f, #577: not above 192 kHz yet)
       output (file),
       title (project.info.title),
       artist (project.info.author)
@@ -455,7 +455,7 @@ ExportJob::ExportJob (const Song& project, const Options& o, const juce::File& f
 }
 
 ExportJob::ExportJob (const Song& project, const Options& o, const juce::File& file, NoEngine)
-    : options (clamped (o)),
+    : options (clampedOffline (o)),
       output (file),
       title (project.info.title),
       artist (project.info.author)
@@ -673,7 +673,7 @@ struct UnfinishedFile
         juce::StringArray paths;
         for (const auto& f : all().files)
             paths.add (f.getFullPathName());
-        safewrite::replaceWithTextLater (list, paths.joinIntoString ("\n"));
+        safewrite::saveWithoutSync (list, paths.joinIntoString ("\n")); // (it has to outlive LYNX only, not the computer)
     }
     static constexpr const char* listName = "unfinished-exports-";
     UnfinishedFile (const UnfinishedFile&) = delete;
@@ -735,6 +735,12 @@ struct ExportJob::Sink
     std::shared_ptr<safewrite::StreamState> state = std::make_shared<safewrite::StreamState>();
 };
 
+std::function<std::unique_ptr<juce::AudioFormatWriter> (std::unique_ptr<juce::AudioFormatWriter>)>& ExportJob::writerForTest()
+{
+    static std::function<std::unique_ptr<juce::AudioFormatWriter> (std::unique_ptr<juce::AudioFormatWriter>)> f;
+    return f;
+}
+
 static std::atomic<int> jobsRunning { 0 };
 static std::atomic<int> jobsWithPlugins { 0 };
 bool ExportJob::anyRunning() noexcept { return jobsRunning.load() > 0; }
@@ -777,7 +783,7 @@ bool ExportJob::run (const std::function<bool (double)>& progress, juce::String&
         return false;
     sink.render.progress = progress;
     const auto rendered = engine->renderOffline (sink.render);
-    const auto ok = closeSink (sink, rendered, error);
+    const auto ok = closeSink (sink, rendered, engine->getLastRenderStats().writeFailed, error);
     if (rendered < 0.0f)
         error = noRenderReason (*engine);
     return ok;
@@ -1095,6 +1101,8 @@ bool ExportJob::openSink (Sink& sink, juce::String& error)
     }
 
     stream.release(); // now owned by the writer
+    if (writerForTest() != nullptr)
+        sink.writer = writerForTest() (std::move (sink.writer));
     // issue #508 (round 190yr): the silence at the start, written before the render streams in (exact zeros, no dither)
     if (const auto lead = leadFrames (options, options.sampleRate); lead > 0)
     {
@@ -1120,7 +1128,7 @@ bool ExportJob::openSink (Sink& sink, juce::String& error)
     return true;
 }
 
-bool ExportJob::closeSink (Sink& sink, float renderedPeak, juce::String& error)
+bool ExportJob::closeSink (Sink& sink, float renderedPeak, bool writeFailed, juce::String& error)
 {
     if (! sink.streaming)
     {
@@ -1145,7 +1153,7 @@ bool ExportJob::closeSink (Sink& sink, float renderedPeak, juce::String& error)
         error = tr ("Not written: {0}. {1} was not changed.", { tr (state->reason), output.getFileName() });
         return false;
     }
-    if (extraData && options.format == exportopts::Format::wav && ! appendWavExtras (sink.temp->getFile().getFullPathName().toStdString(), fileExtras(), options.sampleRate))
+    if (writeFailed || (extraData && options.format == exportopts::Format::wav && ! appendWavExtras (sink.temp->getFile().getFullPathName().toStdString(), fileExtras(), options.sampleRate)))
     {
         error = tr ("could not write {0}", { output.getFullPathName() });
         return false;
@@ -1589,7 +1597,7 @@ struct StemPass::Shared final : AudioEngine::RenderOptions::Shared
 };
 
 StemPass::StemPass (const Song& song, const Options& o, const std::vector<Target>& targets, bool sameLengthFiles, std::int64_t knownLength)
-    : options (clamped (o)),
+    : options (clampedOffline (o)),
       sameLength (sameLengthFiles),
       mixLength (sameLengthFiles ? knownLength : -1)
 {
@@ -1682,7 +1690,7 @@ bool StemPass::run (const std::function<bool (double)>& progress, juce::String& 
         if (! o->inPass)
             continue;
         juce::String e;
-        if (o->job->closeSink (*o->sink, o->stream->getPeak(), e))
+        if (o->job->closeSink (*o->sink, o->stream->getPeak(), o->stream->outputFailed(), e))
         {
             o->result = Result::written;
             o->peak = o->job->getPeak();
@@ -1846,7 +1854,7 @@ int runStemExport (const StemPlan& plan, std::function<void (std::function<void(
         // files that need their whole render in memory (normalise, mastering, mono, more formats, tails cut or wrapped)
         // are made together only as far as about 2 GB of it goes; streamed files have no such limit
         const auto& set = plan.sets[s];
-        const auto o = clamped (set.options);
+        const auto o = clampedOffline (set.options);
         const auto streamed = o.format != exportopts::Format::mp3 && o.format != exportopts::Format::aac && o.channels == Channels::stereo && ! o.normalize && ! o.master
                               && o.tail == TailMode::leave && formatsOf (o).size() == 1;
         const auto seconds = exportMusicSeconds (set.song, o) + tailSecondsFor (o);

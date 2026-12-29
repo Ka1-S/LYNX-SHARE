@@ -30,7 +30,7 @@ LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專
 | `.mid`、`.midi` | `檔案 › 開啟...` 會建立新專案。`檔案 › 匯入 › MIDI檔案...` 和鋼琴捲軸則匯入到目前的專案 | `檔案 › 匯出 › MIDI檔案...`（`Ctrl+Shift+M`） | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `檔案 › 開啟...` | 否 | Tracker 模組（ProTracker、FastTracker 2、Scream Tracker 3、Impulse Tracker）。樂器會變成帶有取樣的取樣器通道，樂曲會連同速度變化變成模式片段，`檢視 › 追蹤器`可以編輯音符。部分支援：滑音、顫音和琶音等效果、封套以及正在發聲的音符上的音量變化會列在匯入報告中 |
 | `.wav` | 作為取樣或音訊片段。它的提示點和區域會以旗標顯示在片段上，片段選單中的 `將檔案標記複製到播放清單` 會把它們變成歌曲標記 | `檔案 › 匯出 › Wave檔案...`，16 位元、24 位元或 32 位元浮點數 | 可選的抖動、速度資訊、循環標記和播放清單標記 |
-| `.mp3` | 作為取樣或音訊片段 | `檔案 › 匯出 › MP3檔案...` | 固定位元率 |
+| `.mp3` | 作為取樣或音訊片段 | `檔案 › 匯出 › MP3檔案...` | 固定位元率，或可變位元率（VBR，品質 0 到 9） |
 | `.ogg` | 作為取樣或音訊片段 | `檔案 › 匯出 › OGG檔案...` | |
 | `.flac` | 作為取樣或音訊片段 | `檔案 › 匯出 › FLAC檔案...`，壓縮 0 到 8 | 每個等級都是無損 |
 | `.aif`、`.aiff` | 作為取樣或音訊片段 | `檔案 › 匯出 › AIFF檔案...`，16 位元或 24 位元 | |
@@ -38,9 +38,12 @@ LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專
 | `.wv` | 作為取樣 | 否 | WavPack 取樣，與 FL Studio 的套件中附帶的相同 |
 | `.opus`、`.webm`、`.weba`、`.mka` | 作為取樣或音訊片段 | 否 | Opus（Ogg Opus，也可在 `.ogg` 中）以及帶 Opus 或 Vorbis 的 WebM / Matroska 音訊，由 LYNX SHARE 自己在所有系統上讀取（不需要 ffmpeg）。帶影片軌的 `.webm` 或 `.mkv` 會作為影片開啟 |
 | `.sf2`、`.sf3` | 由 LYNX Soundfont 播放。預設集也能作為 DirectWave 程式開啟：瀏覽器中的 `在 DirectWave 中開啟` 或 `傳送到所選 DirectWave`，或 DirectWave 的 `開啟程式 / 音色庫...` | 否 | SoundFont。作為 DirectWave 程式時，區域、循環、調音、音量波封、濾波器、調變波封和顫音會對應到 DirectWave 的控制項上 |
+| `.sfz` | 在瀏覽器中按兩下、拖放到通道機架，或使用 DirectWave 的 `開啟程式 / 音色庫...` | 否 | SFZ 樂器，含檔案指定的取樣（由 LYNX Soundfont 播放） |
 | `.dwp`、`.dwb` | 在瀏覽器中按兩下、拖放到通道機架，或使用 DirectWave 的 `開啟程式 / 音色庫...` | DirectWave 的程式和音色庫儲存 | DirectWave 程式和音色庫。取樣會在 DirectWave 尋找它們的位置尋找 |
 | `.gig` | 作為 DirectWave 通道 | 否 | GigaStudio 樂器：力度層、輪流取樣、釋放觸發取樣、鍵位切換、循環、調音、放大波封和壓縮取樣。濾波器、LFO 和交叉淡化會列在匯入報告中 |
 | `.nki` | 作為 DirectWave 通道，或使用 DirectWave 的 `開啟程式 / 音色庫...` | 否 | 未受保護的 Kontakt 樂器（Kontakt 1 至 8）：區域、循環、調音、輪流取樣、釋放觸發群組和鍵位切換群組。帶指令碼的樂器會帶入其取樣和對應。受保護的音色庫會被拒絕，永遠不會被解密：這類音色庫請把 Kontakt 作為外掛載入 |
+| `.exs` | 在瀏覽器中按兩下、拖放到通道機架，或使用 DirectWave 的 `開啟程式 / 音色庫...` | 否 | Logic 的 EXS24 / Sampler 樂器 |
+| `.dspreset` | 在瀏覽器中按兩下、拖放到通道機架，或使用 DirectWave 的 `開啟程式 / 音色庫...` | 否 | Decent Sampler 預設 |
 | `.ncw` | 作為取樣或音訊片段 | 否 | Kontakt 的壓縮取樣 |
 | `.fst` | 從瀏覽器開啟 | 否 | FL Studio 原生外掛的預設集。僅限 LYNX SHARE 有對應引擎的外掛 |
 | `.fsc` | 鋼琴捲軸和事件編輯器 | 鋼琴捲軸和事件編輯器 | FL Studio 的樂譜和自動化檔案 |

@@ -47,7 +47,9 @@ juce::String helpPageForBox (const juce::String& title);
 juce::String helpPageTableForChecks();
 // Round 190zg-c (K-scaling 599de9): the one-time Interface size hint (MainComponent::offerInterfaceSize): `percent`
 // offered, `use` applies it
-Notice interfaceSizeNotice (int percent, std::function<void()> use); // (checks) every page the table names, space-separated
+Notice interfaceSizeNotice (int percent, std::function<void()> use);
+// round 197a: `desktopPercent` > 0 = the Linux desktop is set to that scale and `percent` is the step nearest to it
+Notice interfaceSizeNotice (int percent, int desktopPercent, std::function<void()> use); // (checks) every page the table names, space-separated
 
 // Shows the notice in the window set by setNoticeHost (the main window), and its text in the hint bar. Message thread.
 void notify (Notice notice);

@@ -9,10 +9,10 @@ Om een sample op een ander tempo af te spelen zonder de toonhoogte te veranderen
 | Waar | Welke modi het toont |
 |---|---|
 | Het venster Channel settings, sectie `Time-stretching`, het vak `Modus` | `Resamplen`, `Algemeen`, `Drums / transiënten`, `Zang / mono`, `Tellen`, `Tonen`, `Textuur`, `Complex` |
-| De clipweergave van een audioclip in de [Clip-launch-lay-out](/wiki/layouts/), het vak voor de warpmodus | `Tellen`, `Tonen`, `Textuur`, `Re-Pitch`, `Complex`, `Complex Pro`, en onder een lijn `Algemeen`, `Drums / transiënten`, `Zang / mono` |
+| De clipweergave van een audioclip in de [Clipstart-lay-out](/wiki/layouts/), het vak voor de warpmodus | `Tellen`, `Tonen`, `Textuur`, `Re-Pitch`, `Complex`, `Complex Pro`, en onder een lijn `Algemeen`, `Drums / transiënten`, `Zang / mono` |
 | `Extra › Macro's › Alle audioclipkanalen omzetten naar` en `Geselecteerde audioclipkanalen omzetten naar` | `Resamplen`, `Algemeen`, `Drums / transiënten`, `Zang / mono`, `Tellen`, `Tonen`, `Textuur`, `Complex` voor alle of voor de geselecteerde audioclips |
 
-In de Clip-launch-lay-out zet de knop `Warp` het volgen van het tempo aan of uit. Als hij uit staat, speelt de sample op zijn eigen snelheid. Een wijziging van de modus daar geldt alleen voor die clip: als andere clips dezelfde audio spelen, krijgt hij zijn eigen kopie.
+In de Clipstart-lay-out zet de knop `Warp` het volgen van het tempo aan of uit. Als hij uit staat, speelt de sample op zijn eigen snelheid. Een wijziging van de modus daar geldt alleen voor die clip: als andere clips dezelfde audio spelen, krijgt hij zijn eigen kopie.
 
 ## De modi
 

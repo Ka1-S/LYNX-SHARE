@@ -7,8 +7,8 @@ user or the person installing or operating it.
 
 - **A few network connections, all disclosed and under your control.** LYNX SHARE contains no analytics, advertising,
   online account or licence check, and nothing in it "phones home". Only the first item below can happen without a
-  click of yours, and you choose it on the first start; the anonymous session counter (since 0.1.35) is off unless you
-  switch it on:
+  click of yours, and you choose it on the first start; the anonymous session counter (since 0.1.35) and cloud copies
+  (since 0.1.36) are off unless you switch them on:
 
   | What | Address | When | Turn it off |
   |---|---|---|---|
@@ -23,6 +23,7 @@ user or the person installing or operating it.
   | The downloader's JavaScript runtime, Deno (GitHub and website builds) | `https://api.github.com/repos/denoland/deno/releases/latest` and `https://github.com/denoland/deno/releases/...` | only after you installed it (*Install* in its offer, which appears when a site needs it, or *Settings › Downloader › Helper: JavaScript runtime*): at most once a day at start-up with the downloader's check, never while playing or recording, and when you choose *Update now* | *Settings › Downloader › Keep LYNX's copy up to date*, or *Remove* |
   <!-- downloader:end -->
   | Session counter (opt-in, off by default) | `https://api.lynx-share.com/v1/session` | only if you switched on *Settings › General › Crash reports › Count sessions*: once when a session ends (or, for a session that ended unexpectedly, at the next start) | the same switch (off), or offline mode |
+  | Cloud copies (opt-in, off by default) | `https://api.lynx-share.com/v1/cloud` | only if you switched on *Settings › General › Backup › Cloud copies of projects*: after a save of a project (at most once every 5 minutes per project), and when you open *File › Versions › Cloud copies...* | the same switch (off), or offline mode |
 
   1. **The update check** (below): a version query to GitHub.
   2. **Crash reports**: sending a crash / freeze report to `https://lynx-share.com/api/crash.php`, only with your
@@ -182,6 +183,35 @@ an hour under a salted hash kept in memory only, never written and never next to
 addresses. Nothing is sent in offline mode, and nothing about a session from before you switched it on: turning it
 off deletes the markers of the sessions it was counting at once. The code: `src/core/SessionCounter.h`,
 `src/ui/SessionCounter.cpp` and `server/app/lynx_session.py`.
+
+## Cloud copies (opt-in, off by default)
+
+**Settings › General › Backup › Cloud copies of projects (encrypted, kept 14 days)** keeps a temporary copy of each
+saved project file on LYNX SHARE's own server, to restore it on this or another computer (*File › Versions... › Cloud
+copies...*). It is **off** unless you switch it on.
+
+- **What is sent:** only the `.lynx` project file itself, packed and encrypted, after a save of yours (not autosaves, not
+  samples or other files), at most once every 5 minutes per project. A copy not sent yet when you quit is sent at the
+  next start. Nothing is sent while the switch is off or in offline mode.
+- **Encrypted on your computer:** switching it on makes a **recovery code** (`LYNXC-` and 26 letters and digits) that you
+  write down or store. Everything LYNX SHARE sends is locked with a key made from that code on your computer
+  (XChaCha20-Poly1305 with a key derived by Argon2id and BLAKE2b, Monocypher). The code and the key are never sent. The
+  project's name, its folder and its contents are inside the locked part.
+- **What the server keeps:** an account id and a token check value made from your code (neither can be turned back into
+  the code or the key), and per copy a random-looking project id, a copy id, its sizes, when it was sent and when it
+  will be deleted, and the locked data. No name, no e-mail, no account sign-up. Your IP address is not stored: to limit
+  abuse the server counts requests per address under a salted hash kept in memory only; its access log has no
+  addresses. The cloud copies are not in the server's own daily backups.
+- **How long:** each copy is deleted 14 days after it was sent; a project keeps its newest 10 copies; all copies of one
+  code together may use 200 MB. *Delete* and *Delete all my cloud copies...* in the Cloud copies window delete them from
+  the server at once. An account with no copies is forgotten after 14 days.
+- **If you lose the recovery code, the copies cannot be read by anyone, including LYNX SHARE's maintainer.** It is kept
+  on this computer in `cloud-copies-secret.txt` in LYNX SHARE's settings folder, with the paths of the projects whose
+  copy still waits to be sent (readable only by your user on Linux and macOS; never part of *Settings › Export
+  settings...*). Whoever can read that file, or has the code, can read and
+  delete your cloud copies.
+
+The code: `src/core/CloudCrypto.cpp`, `src/ui/CloudCopies.cpp` and `server/app/lynx_cloud.py`.
 
 ## Third-party plugins
 

@@ -20,7 +20,11 @@
 #   ab                 (rollup 0.1.31 step 5, round 190ok's proposal) the bench cells of main's perfbench (BASE_PERFBENCH=path)
 #                      and this one, measured alternately in this session, ROUNDS (>= 5, default 5) rounds (main, new, new,
 #                      main, ...), a calibration before and after each side's run; perf_gate.py ab compares median with
-#                      median (summary-ab.md): how a wall-clock failure of compare is confirmed or dismissed
+#                      median (summary-ab.md): how a wall-clock failure of compare is confirmed or dismissed.
+#                      (round 193r) Three sides now: base, new and base2, a byte-identical copy of BASE_PERFBENCH, in rotating
+#                      order, ROUNDS >= 5 (default 5; ROUNDS=7 for a release gate). Each row is judged against the base / base2 difference: "regression"
+#                      only outside that A/A noise, "within noise" otherwise; an A/A past a metric's limit ends INCONCLUSIVE,
+#                      exit 3 (the machine was not steady: rerun on a steady runner). BASE_LYNX_APP + LYNX_APP: the app's cells too.
 #   lto                (round 191c) the release gate against 0.1.34 with link-time optimisation on BOTH sides, as the shipped
 #                      app is built: `ab` with BASE_PERFBENCH = 0.1.34's perfbench and PERFBENCH = this checkout's, each
 #                      built by scripts/perf-lto-build.sh with -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON (when missing or stale;
@@ -38,6 +42,8 @@
 #   OPENTIME=1            also --opentime (opens a window: needs DISPLAY, xvfb-run, or XVFB=<Xvfb binary>)
 #   FL=1                  also FL's Thief / Exoplanet and Live's Patience (FL_ROOT, LIVE_DEMO)
 #   PARTS=save            only the .lynx save and load cells (a minute; docs/RELEASE.md step 2b wants all)
+#   PARTS=bench / app     (round 193r) only perfbench's cells / only the app's (BLOCKS="" falls back to the default list)
+#   BASE_LYNX_APP=path    (ab, round 193r) the base's app: its cells are measured on base, base2 and new (LYNX_APP)
 #   BLOCKS="64 128 256"   SCENARIOS="synth100 inserts50 stream big200 automation"   SECONDS_AUDIO=4   REPS=3
 #   CORES=7-11            pin the measurements (taskset); LOAD_MAX=6 / LOAD_WAIT=1800: wait for a quiet machine (local)
 set -u
@@ -175,8 +181,8 @@ projects () { local p; for p in $SCENARIOS; do echo "$p"; done; for p in "${EXTR
 measure_all () { # run number
   local n=$1 s b p
   calibrate "$n-a"
-  [ "${PARTS:-all}" = save ] || for s in $(projects); do for b in $BLOCKS; do echo "== bench $s@$b #$n"; bench "$s@$b" "$n"; done; done
-  if [ -n "$LYNX_APP" ]; then
+  case ${PARTS:-all} in save|app) ;; *) for s in $(projects); do for b in $BLOCKS; do echo "== bench $s@$b #$n"; bench "$s@$b" "$n"; done; done ;; esac
+  if [ -n "$LYNX_APP" ] && [ "${PARTS:-all}" != bench ]; then
     echo "== perfgen #$n"; save_load "$n"
     [ "${PARTS:-all}" = save ] || for p in $(projects); do echo "== paint $p #$n"; paint "$p" "$n"; done
     if [ "${OPENTIME:-0}" = 1 ]; then for p in $(projects); do echo "== opentime $p #$n"; opentime "$p" "$n"; done; fi
@@ -232,18 +238,51 @@ case $mode in
       evict "$BASE_PERFBENCH"; evict "$PERFBENCH"
     fi
     [ -n "${BASE_PERFBENCH:-}" ] && [ -x "$BASE_PERFBENCH" ] || { echo "perf-gate: ab needs BASE_PERFBENCH (main's perfbench)" >&2; exit 2; }
+    # (round 193r) a third side, base2: a byte-identical copy of the base binaries under another path, in rotating order with
+    # the other two; perf_gate.py ab judges every row against the base / base2 difference (the machine's own noise) and ends
+    # INCONCLUSIVE (exit 3) when that pair differs past a metric's limit. ROUNDS (>= 5, default 7) rounds of three sides.
+    # With BASE_LYNX_APP (the base's app) and LYNX_APP, each side also measures the app's cells (.lynx save / load, the open
+    # time and memory and the paint per view, with OPENTIME=1 the start-up): base and base2 the base's app, new LYNX_APP.
+    # PARTS=bench: perfbench's cells only; PARTS=app: the app's only.
+    # (192d's reading) 5 rounds of three sides for routine runs (the Tests workflow's LTO job), ROUNDS=7 for a release gate
+    # (docs/RELEASE.md step 2b)
     ROUNDS=${ROUNDS:-5}; [ "$ROUNDS" -lt 5 ] && ROUNDS=5
-    TOP=$OUT; NEW_PERFBENCH=$PERFBENCH
-    side () { # side (base|new) run number
+    TOP=$OUT; NEW_PERFBENCH=$PERFBENCH; NEW_APP=$LYNX_APP
+    ext=""; case $BASE_PERFBENCH in *.exe) ext=.exe ;; esac
+    BASE2_PERFBENCH=$TOP/base2-perfbench$ext; cp "$BASE_PERFBENCH" "$BASE2_PERFBENCH" && chmod +x "$BASE2_PERFBENCH" || exit 2
+    BASE_APP_AB=; BASE2_APP=
+    if [ -n "$NEW_APP" ] && [ -n "${BASE_LYNX_APP:-}" ] && [ "${PARTS:-all}" != bench ]; then
+      BASE_APP_AB=$BASE_LYNX_APP
+      # (192d's reading) base2 runs a byte-identical COPY of the base app, beside it in its own folder (it finds its data there),
+      # so its first run reads a binary the disk has not cached, as the new app's does; on Linux every app is also evicted from
+      # the page cache before each of its runs (evict, below), so no side starts warm
+      appext=""; case $BASE_LYNX_APP in *.exe) appext=.exe ;; esac
+      BASE2_APP=${BASE_LYNX_APP%.exe}-aa$appext
+      cp "$BASE_LYNX_APP" "$BASE2_APP" && chmod +x "$BASE2_APP" || exit 2
+    fi
+    side () { # side (base|base2|new) run number
       OUT=$TOP/$1; mkdir -p "$OUT"; cp "$TOP/machine.txt" "$OUT/machine.txt"
-      if [ "$1" = base ]; then PERFBENCH=$BASE_PERFBENCH; else PERFBENCH=$NEW_PERFBENCH; fi
+      case $1 in base) PERFBENCH=$BASE_PERFBENCH; LYNX_APP=$BASE_APP_AB ;; base2) PERFBENCH=$BASE2_PERFBENCH; LYNX_APP=$BASE2_APP ;;
+                 *) PERFBENCH=$NEW_PERFBENCH; LYNX_APP=$NEW_APP; [ -n "$BASE_APP_AB" ] || LYNX_APP= ;; esac
+      [ -n "$LYNX_APP" ] && evict "$LYNX_APP"
       calibrate "$2-a"
-      for s in $(projects); do for b in $BLOCKS; do echo "== ab $1 bench $s@$b #$2"; bench "$s@$b" "$2"; done; done
+      if [ "${PARTS:-all}" != app ]; then
+        for s in $(projects); do for b in $BLOCKS; do echo "== ab $1 bench $s@$b #$2"; bench "$s@$b" "$2"; done; done
+      fi
+      if [ -n "$LYNX_APP" ]; then
+        echo "== ab $1 perfgen #$2"; save_load "$2"
+        for p in $(projects); do echo "== ab $1 paint $p #$2"; paint "$p" "$2"; done
+        if [ "${OPENTIME:-0}" = 1 ]; then for p in $(projects); do echo "== ab $1 opentime $p #$2"; opentime "$p" "$2"; done; fi
+      fi
       calibrate "$2-b"
-      OUT=$TOP; PERFBENCH=$NEW_PERFBENCH
+      OUT=$TOP; PERFBENCH=$NEW_PERFBENCH; LYNX_APP=$NEW_APP
     }
     for n in $(seq 1 "$ROUNDS"); do
-      if [ $((n % 2)) = 1 ]; then side base "$n"; side new "$n"; else side new "$n"; side base "$n"; fi
+      case $((n % 3)) in
+        1) side base "$n"; side new "$n"; side base2 "$n" ;;
+        2) side new "$n"; side base2 "$n"; side base "$n" ;;
+        0) side base2 "$n"; side base "$n"; side new "$n" ;;
+      esac
     done
     python3 scripts/perf_gate.py ab "$TOP" > /dev/null; rc=$?
     cat "$TOP/summary-ab.md"; exit $rc ;;

@@ -248,5 +248,7 @@
         }
         if (const auto backups = backup192bCheck (log); backups != "OK" && result == "OK") // round 192b: src/Backup192b.inc
             result = backups;
+        if (const auto quit = quitWins192aCheck (log); quit != "OK" && result == "OK") // round 192a: src/QuitWins192a.inc
+            result = quit;
         return result;
     }
