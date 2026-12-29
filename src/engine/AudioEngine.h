@@ -2185,7 +2185,13 @@ private:
     // round 192e (issue #493): the device's starts (audioDeviceAboutToStart, any thread; for the tests); the stops by
     // itself in the last minute; restless: LYNX closed the device and reopens nothing
     std::atomic<int> deviceStarts { 0 };
-    std::atomic<const void*> lastStartedDevice { nullptr }; // (the device object audioDeviceAboutToStart saw last)
+    // (the device audioDeviceAboutToStart saw last: its name and the start's serial, under startLock; the watch's last
+    // look: the device object then and the serial then, and the serial when it first saw that object)
+    juce::SpinLock startLock;
+    juce::String lastStartedName;
+    std::uint64_t lastStartedSerial = 0, startSerial = 0;
+    const void* watchedDevice = nullptr;
+    std::uint64_t watchedSerial = 0, watchedSince = 0;
     std::array<juce::uint32, 3> deviceClosedAt {};
     bool deviceRestless = false;
     std::atomic<std::uint32_t> midiActivity { 0 }, midiPlayed { 0 };

@@ -9131,6 +9131,20 @@ void AudioEngine::watchAudioDevice()
     // (round 192e, issue #493: a device JUCE closed by itself, still the current one, is no device open; closedByItself
     // below. Choosing "none" in Settings › Audio deletes the device instead: that choice stays)
     const auto open = device != nullptr && device->isOpen();
+    // (round 192e, decision (c): did this device start playing since the watch last saw another one? A device chosen by
+    // hand may start and stop by itself between two looks; one still opening has not started. By name and the start's
+    // serial, not by the object's address alone: a new device object can take the address of the one before it)
+    auto startedSinceSeen = false;
+    {
+        const juce::SpinLock::ScopedLockType sl (startLock);
+        if (device != watchedDevice)
+        {
+            watchedSince = watchedSerial; // (the serial at the last look at the device before this one)
+            watchedDevice = device;
+        }
+        watchedSerial = startSerial;
+        startedSinceSeen = device != nullptr && lastStartedSerial > watchedSince && lastStartedName == device->getName();
+    }
     const deviceloss::Device now { open ? device->getTypeName().toStdString() : std::string(),
                                    open ? device->getName().toStdString() : std::string() };
     auto listed = [this] (const deviceloss::Device& d) {
@@ -9159,8 +9173,7 @@ void AudioEngine::watchAudioDevice()
     auto event = deviceloss::Event::none;
     if (device != nullptr && ! open && ! deviceRestless)
     {
-        event = deviceWatch.closed ({ device->getTypeName().toStdString(), device->getName().toStdString() },
-                                    device == lastStartedDevice.load (std::memory_order_acquire));
+        event = deviceWatch.closed ({ device->getTypeName().toStdString(), device->getName().toStdString() }, startedSinceSeen);
         if (event != deviceloss::Event::none)
         {
             // (only a stop the watch counts as a loss: once per stop of a device it saw play; 192d: a closed device
@@ -11731,7 +11744,11 @@ void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
     liveInput.monitorHeld.store (false, std::memory_order_relaxed);
     rtStats.deviceRestarted();
     deviceStarts.fetch_add (1, std::memory_order_relaxed); // (round 192e: watchAudioDevice counts them)
-    lastStartedDevice.store (device, std::memory_order_release); // (round 192e: this object played; compared, never read)
+    {
+        const juce::SpinLock::ScopedLockType sl (startLock); // (round 192e: which device played last, for watchAudioDevice)
+        lastStartedName = device->getName();
+        lastStartedSerial = ++startSerial;
+    }
     platform::testModeLog ("audio device started: " + device->getTypeName() + " / " + device->getName() + ", "
                            + juce::String (device->getCurrentSampleRate(), 0) + " Hz, " + juce::String (device->getCurrentBufferSizeSamples()) + " samples");
     deviceOpenedMs.store (juce::jmax<juce::uint32> (1, juce::Time::getMillisecondCounter())); // (round 190zn: measureOnOpen)
