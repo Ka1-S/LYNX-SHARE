@@ -2,7 +2,7 @@
 # Round 193d (PR #602 by FKHR26): the first start's welcome card, its setup row (Language, Sound: + Test, the plugin count), in
 # en, de, pt-BR, ru and pl at 100, 150 and 200 %, as a user sees it: tests/round/welcomerow602.py on 0.1.35.1 (the release), the
 # base (BASE_APP: R6 without the even gaps) and the head. Rows: 0.1.35.1 cuts a word somewhere (red); the base and the head
-# show every word whole and inside the card; the head's gaps between the row's parts are even (16 px at 100 %, within 3 px).
+# show every word whole and inside the card; the base's gaps are uneven somewhere (red) and the head's between the row's parts are even (16 px at 100 %, within 3 px).
 set -uo pipefail
 here="$(cd "$(dirname "$0")/../.." && pwd)"
 for i in 1 2 3; do sudo -n apt-get install -y -q tesseract-ocr tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-rus tesseract-ocr-pol > "$OUT/apt.log" 2>&1 && break; sudo -n apt-get update -q >> "$OUT/apt.log" 2>&1; sleep 10; done
@@ -19,7 +19,7 @@ python3 - "$OUT" << 'PY'
 import json, sys
 from pathlib import Path
 out = Path(sys.argv[1])
-ok, release_cut = True, False
+ok, release_cut, base_uneven = True, False, False
 for b in ("0.1.35.1", "base", "head"):
     cases = json.loads((out / b / "result.json").read_text())["cases"]
     for case, c in cases.items():
@@ -35,8 +35,11 @@ for b in ("0.1.35.1", "base", "head"):
             ok = False
         if b == "head" and not even:
             ok = False
+        if b == "base" and gaps and not even:
+            base_uneven = True
 print("0.1.35.1 cuts a word: " + ("yes (red, as it should be)" if release_cut else "NO"))
-ok = ok and release_cut
+print("the base's gaps are uneven somewhere: " + ("yes (red, as it should be)" if base_uneven else "NO"))
+ok = ok and release_cut and base_uneven
 print("welcomerow602=" + ("OK" if ok else "FAIL"))
 sys.exit(0 if ok else 1)
 PY
