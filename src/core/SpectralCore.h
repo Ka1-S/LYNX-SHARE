@@ -338,6 +338,12 @@ public:
         readPos = 0;
         pending = {}; // (round 191k-A)
     }
+    // Round 192b: as a new one. reset() leaves the hop's count, and is called while a song plays too (another resolution)
+    void restart() noexcept
+    {
+        reset();
+        sinceHop = 0;
+    }
     int frameSize() const noexcept { return size; }
     int hopSize() const noexcept { return hop; }
     int bins() const noexcept { return size / 2 + 1; }

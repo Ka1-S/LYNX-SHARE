@@ -737,6 +737,8 @@ struct Engine::Impl
         mmC = 1.0;
         mmS = 0.0;
         mmInc = -1.0;
+        eModPhase = 0.0; // (round 192b: the early taps' movement starts as in a new one)
+        eRInc = -1.0;
         renorm = 0;
         tinyHeard = false;
         loopDesigned = toneDesigned = false;

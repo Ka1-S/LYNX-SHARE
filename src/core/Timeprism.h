@@ -128,12 +128,16 @@ public:
                 Job job { *this, s, fp.data(), fBpm };
                 s.finishDeferred (job);
             }
-            s.reset();
+            s.restart();
         }
         std::fill (ringL.begin(), ringL.end(), spectral::cpx {});
         std::fill (ringR.begin(), ringR.end(), spectral::cpx {});
         for (auto& f : freezes)
             f = Freeze {};
+        // (round 192b: the last frame's phases and levels, the frozen ones and the shift's turn too: as in a new one)
+        for (auto* v : { &frozenMagL, &frozenMagR, &frozenDphL, &frozenDphR, &phaseL, &phaseR, &lastPhL, &lastPhR, &lastMag })
+            std::fill (v->begin(), v->end(), 0.0f);
+        shiftPhase = 0.0;
         frameIndex = 0;
         sinceFreeze = 0.0;
         refineSlot = -1, refineLeft = 0, refineBest = 0.0f, frameTotal = 0.0f;

@@ -1836,6 +1836,9 @@ public:
         for (auto& pk : peaks)
             pk.fill (0.0f);
         dc.reset();
+        programSum = 0.0; // (round 192b: Auto threshold hears the programme from the start, as a new one does)
+        programMs = programMsAtStart;
+        programDb = programDbAtStart;
         fetTone.reset();
         ampPrev[0] = ampPrev[1] = 0.0;
         splitAudio.reset();
@@ -3304,7 +3307,8 @@ private:
     double sr = 48000.0, latencyMs = -1.0;
     FetTone fetTone; // round 190ky: the FET law's wet-path tone
     double ampPrev[2] {}; // round 190mg: the output amplifier's previous non-linear term
-    double programSum = 0.0, programMs = 1e-4, programDb = -40.0; // auto threshold: the programme's slow RMS
+    static constexpr double programMsAtStart = 1e-4, programDbAtStart = -40.0;
+    double programSum = 0.0, programMs = programMsAtStart, programDb = programDbAtStart; // auto threshold: the programme's slow RMS
     int osFactor = 0, laSamples = 0;
     std::atomic<int> latency { 0 };
     EffectParams lastParams = [] {
