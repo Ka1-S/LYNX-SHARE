@@ -504,13 +504,14 @@ namespace
 {
 // A tool icon as a cursor: drawn at 2x, light strokes with a dark outline so it reads on the dark grid
 // and on bright notes alike. `hot` is the hotspot on the icon's 24-unit grid.
-juce::MouseCursor iconCursor (Icon icon, juce::Point<float> hot)
+juce::MouseCursor iconCursor (Icon icon, juce::Point<float> hot, float uiScale)
 {
     constexpr int size = 24, scale = 2;
-    juce::Image image (juce::Image::ARGB, size * scale, size * scale, true);
+    const auto shown = juce::roundToInt ((float) size * uiScale); // follows Settings > Interface size
+    juce::Image image (juce::Image::ARGB, shown * scale, shown * scale, true);
     {
         juce::Graphics g (image);
-        g.addTransform (juce::AffineTransform::scale ((float) scale));
+        g.addTransform (juce::AffineTransform::scale ((float) (shown * scale) / (float) size));
         const auto area = juce::Rectangle<float> (0.0f, 0.0f, (float) size, (float) size);
 
         for (auto [dx, dy] : { std::pair { -1.0f, 0.0f }, { 1.0f, 0.0f }, { 0.0f, -1.0f }, { 0.0f, 1.0f },
@@ -520,7 +521,7 @@ juce::MouseCursor iconCursor (Icon icon, juce::Point<float> hot)
         icons::draw (g, icon, area, theme::colour::textPrimary);
     }
 
-    return juce::MouseCursor (juce::ScaledImage (image, (double) scale), hot.roundToInt());
+    return juce::MouseCursor (juce::ScaledImage (image, (double) scale), (hot * ((float) shown / (float) size)).roundToInt());
 }
 } // namespace
 
@@ -528,25 +529,36 @@ juce::MouseCursor editorCursor (gesture::Cursor cursor)
 {
     using C = gesture::Cursor;
     // icons are drawn with a margin (fitted into the 24x24 box), so the hotspots are the icon's tips
-    static const auto pencil = iconCursor (Icon::draw, { 4.0f, 20.0f });
-    static const auto brush = iconCursor (Icon::brush, { 4.0f, 20.0f });
-    static const auto eraser = iconCursor (Icon::erase, { 6.0f, 18.0f });
-    static const auto mute = iconCursor (Icon::mute, { 12.0f, 12.0f });
-    static const auto knife = iconCursor (Icon::knife, { 4.0f, 20.0f });
-    static const auto zoom = iconCursor (Icon::zoom, { 10.0f, 10.0f });
-    static const auto listen = iconCursor (Icon::listen, { 12.0f, 12.0f });
-    static const auto slip = iconCursor (Icon::slip, { 12.0f, 12.0f });
+    // The pictures are kept until the Interface size changes, then drawn again
+    struct Icons
+    {
+        float scale = 0.0f;
+        juce::MouseCursor pencil, brush, eraser, mute, knife, zoom, listen, slip;
+    };
+    static Icons cache;
+    if (const auto ui = juce::Desktop::getInstance().getGlobalScaleFactor(); ui != cache.scale)
+    {
+        cache.scale = ui;
+        cache.pencil = iconCursor (Icon::draw, { 4.0f, 20.0f }, ui);
+        cache.brush = iconCursor (Icon::brush, { 4.0f, 20.0f }, ui);
+        cache.eraser = iconCursor (Icon::erase, { 6.0f, 18.0f }, ui);
+        cache.mute = iconCursor (Icon::mute, { 12.0f, 12.0f }, ui);
+        cache.knife = iconCursor (Icon::knife, { 4.0f, 20.0f }, ui);
+        cache.zoom = iconCursor (Icon::zoom, { 10.0f, 10.0f }, ui);
+        cache.listen = iconCursor (Icon::listen, { 12.0f, 12.0f }, ui);
+        cache.slip = iconCursor (Icon::slip, { 12.0f, 12.0f }, ui);
+    }
 
     switch (cursor)
     {
-        case C::draw: return pencil;
-        case C::paint: return brush;
-        case C::erase: return eraser;
-        case C::mute: return mute;
-        case C::slice: return knife;
-        case C::zoom: return zoom;
-        case C::listen: return listen;
-        case C::slip: return slip;
+        case C::draw: return cache.pencil;
+        case C::paint: return cache.brush;
+        case C::erase: return cache.eraser;
+        case C::mute: return cache.mute;
+        case C::slice: return cache.knife;
+        case C::zoom: return cache.zoom;
+        case C::listen: return cache.listen;
+        case C::slip: return cache.slip;
         case C::move: return juce::MouseCursor::UpDownLeftRightResizeCursor;
         case C::copy: return juce::MouseCursor::CopyingCursor;
         case C::resizeH: return juce::MouseCursor::LeftRightResizeCursor;
