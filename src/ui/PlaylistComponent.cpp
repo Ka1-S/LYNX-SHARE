@@ -8610,6 +8610,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         }
 
         drag = Drag::erase;
+        setMouseCursor (editorCursor (gesture::Cursor::erase)); // the right button erases whatever the tool
         startedOnEmpty = hit < 0;
         setSelection ({}); // indices change while deleting
 
