@@ -12,6 +12,7 @@
 #include "ui/FlMods.h"
 #include "ui/Motion.h"
 #include "ui/FileChoosers.h"
+#include "core/GlideTiming.h"
 #include "ui/PianoRollComponent.h"
 #include "ui/QuickPick.h" // (round 190zp-c)
 
@@ -6957,11 +6958,13 @@ void PianoRollComponent::zoomGlideFrame()
 
 void PianoRollComponent::glideBy (double ticks, double pixels, bool immediate)
 {
-    if (! gliding)
+    // a new glide, or something else moved the view since the last frame: start from where the view is
+    if (! gliding || std::abs (scrollTicks - glideX.current) > 1e-6 || std::abs ((double) scrollY - std::round (glideY.current)) > 0.5)
     {
         glideX.jumpTo (scrollTicks);
         glideY.jumpTo (scrollY);
         gliding = true;
+        lastGlideMs = juce::Time::getMillisecondCounterHiRes() - 1000.0 / 120.0;
     }
 
     const auto grid = gridArea();
@@ -6994,9 +6997,11 @@ void PianoRollComponent::glideFrame()
         return;
     }
 
-    scrollTicks = glideX.step (0.45, 0.5 / pixelsPerTick);
-    scrollY = (int) std::round (glideY.step (0.45, 1.0));
-    glideY.current = scrollY;
+    const auto nowMs = juce::Time::getMillisecondCounterHiRes();
+    const auto fraction = gesture::glideFraction (nowMs - lastGlideMs);
+    lastGlideMs = nowMs;
+    scrollTicks = glideX.step (fraction, 0.5 / pixelsPerTick);
+    scrollY = (int) std::round (glideY.step (fraction, 0.5)); // (glideY keeps the unrounded position, or small steps stall)
     updateScrollBars();
     glideX.current = scrollTicks; // the scroll bar may have clamped it
     gliding = glideX.isMoving() || glideY.isMoving();
@@ -7142,7 +7147,6 @@ void PianoRollComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::
     if (! ctrl && ! alt)
         if (const auto notch = gesture::horizontalWheelNotch (wheel.deltaX, wheel.deltaY, wheel.isSmooth, shift); notch != 0)
         {
-            gliding = false;
             glideBy (notch * gesture::horizontalWheelBeats * ppq, 0.0);
             return;
         }
@@ -7196,7 +7200,8 @@ void PianoRollComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::
         return;
     }
 
-    gliding = false;
+    if (ctrl)
+        gliding = false; // zooming cancels a scroll glide; another scroll notch adds to it
 
     if (ctrl && alt)
     {
