@@ -83,6 +83,7 @@ struct GeneralOptions
     bool remoteControl = false;   // opt-in local control API
     bool reducedEffects = false;
     bool uiAnimations = true;      // round 179a: panel fades, hover fades, wheel glide (ui/Motion.h): the result in force
+    int transportAnnouncements = 0; // ui::TransportAnnouncements::Mode: Auto, On, Off
     int reduceMotion = 0;          // issue #520 (round 190zp): ui::motion::Reduce, 0 Follow system, 1 On, 2 Off
     bool artMotion = true;         // round 170j: the Themed plugins' art moves (falling petals, glows...)
     int animationRate = 0;         // round 174e2: playhead / meters / scopes at the display's refresh (0), or at most 60 / 30 Hz; -1 Balanced (190ip)

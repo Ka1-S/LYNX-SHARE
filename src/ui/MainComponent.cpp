@@ -5571,6 +5571,8 @@ void MainComponent::loadUiSettings()
             const auto hz = line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue();
             ui::FrameTicker::rateLimit() = hz == 30 || hz == 60 || hz == -1 ? hz : 0;
         }
+        else if (key == "transportAnnouncements")
+            transportAnnouncements.mode = ui::TransportAnnouncements::fromSetting (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "backgroundAnimationCap") // round 190zh (ui/FrameTicker.h; on unless saved off)
             ui::FrameTicker::backgroundCap() = on;
         else if (key == "uiAnimations" || key == "reduceMotion") // round 179a / issue #520: read before this loop (ui/Motion.h)
@@ -6087,6 +6089,7 @@ void MainComponent::saveUiSettings()
                                       + "\nrackCompletePreview=" + juce::String (ChannelRackComponent::completePreview.load() ? 1 : 0)
                                       + "\nreducedEffects=" + juce::String (skin::reducedEffects() ? 1 : 0)
                                       + "\nanimationRate=" + juce::String (ui::FrameTicker::rateLimit())
+                                      + "\ntransportAnnouncements=" + juce::String ((int) transportAnnouncements.mode)
                                       + "\nbackgroundAnimationCap=" + juce::String (ui::FrameTicker::backgroundCap() ? 1 : 0)
                                       + "\nreduceMotion=" + juce::String ((int) ui::motion::reduce()) // (issue #520)
                                       + "\nuiAnimations=" + juce::String (ui::motion::reduce() == ui::motion::Reduce::on ? 0 : 1) // (older versions)
@@ -10084,6 +10087,8 @@ void MainComponent::showPatternMenu()
     makePatternMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&patternMenuButton));
 }
 
+static bool systemAllowsTransportAnnouncements();
+
 // Round 190ih (PLAN R3), FL's transport while it runs, in the Pattern (FL) layout only (the Clip-launch and Simple
 // layouts keep theirs): Play shows a green Pause glyph while playing (DC-10 / DF-1, details190if
 // shots/fl-transport-stopped-vs-playing.png), and Record blinks while it records (DC-11: lit disc and dark disc
@@ -10114,15 +10119,10 @@ void MainComponent::updateTransportStates (bool playing)
         recordButton.setToggleState (lit, juce::dontSendNotification);
     }
     updateSimpleTransport (playing, recording, countingIn);
-    // round 190yl (audit K-a11yScreenReader b1ace9): a screen reader hears the transport change (JUCE's announcement goes
-    // nowhere without an accessibility client). Once per change, not per timer tick; never in --snapshot states
-    if (const auto state = recording ? 2 : playing ? 1 : 0; state != announcedTransport && ! recordLitForSnapshot)
-    {
-        if (announcedTransport >= 0)
-            juce::AccessibilityHandler::postAnnouncement (state == 2 ? tr ("Recording") : state == 1 ? tr ("Playing") : tr ("Stopped"),
-                                                          juce::AccessibilityHandler::AnnouncementPriority::medium);
-        announcedTransport = state;
-    }
+    const int state = recording ? 2 : playing ? 1 : 0;
+    if (transportAnnouncements.shouldAnnounce (state, recordLitForSnapshot.has_value(), systemAllowsTransportAnnouncements))
+        juce::AccessibilityHandler::postAnnouncement (state == 2 ? tr ("Recording") : state == 1 ? tr ("Playing") : tr ("Stopped"),
+                                                      juce::AccessibilityHandler::AnnouncementPriority::medium);
 }
 
 // Round 190jj (capture190ji §1d, shots/bl-d-transport-states.png; Simple layout only): BandLab's capsule while it runs —
@@ -14021,6 +14021,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.rackStepsChannelColour = ChannelRackComponent::stepsChannelColour.load();
         o.reducedEffects = skin::reducedEffects();
         o.animationRate = ui::FrameTicker::rateLimit();
+        o.transportAnnouncements = (int) safe->transportAnnouncements.mode;
         o.backgroundAnimationCap = ui::FrameTicker::backgroundCap();
         o.artMotion = skin::artMotion();
         o.uiAnimations = ui::motion::enabled();
@@ -14088,6 +14089,7 @@ SettingsHooks MainComponent::settingsHooks()
         }
         theme::menus::setCompact (o.compactMenus);
         ui::FrameTicker::rateLimit() = o.animationRate; // (the tickers read it every frame)
+        self.transportAnnouncements.mode = ui::TransportAnnouncements::fromSetting (o.transportAnnouncements);
         ui::FrameTicker::backgroundCap() = o.backgroundAnimationCap;
         ui::motion::reduce() = (ui::motion::Reduce) juce::jlimit (0, 2, o.reduceMotion); // (issue #520)
         ui::motion::enabled() = ui::motion::animationsFor (ui::motion::reduce(), skin::osReducedMotion());
@@ -17577,3 +17579,22 @@ juce::Component* MainComponent::menuKeyPanel()
 } // namespace lynx
 
 #include "ui/ScaleHint190zg.inc" // round 190zg-c: the one-time Interface size hint
+
+// Keep windows.h macros out of the UI code above.
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#endif
+
+bool lynx::systemAllowsTransportAnnouncements()
+{
+   #if JUCE_WINDOWS
+    // JUCE also speaks when a UI Automation client is listening, even without a screen reader.
+    BOOL active = FALSE;
+    if (SystemParametersInfoW (SPI_GETSCREENREADER, 0, &active, 0))
+        return active != FALSE;
+   #endif
+    return true; // Leave the decision to JUCE on other platforms or if the query failed.
+}

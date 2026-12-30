@@ -16117,3 +16117,5 @@ countries: cn sg
 "Align to a lead vocal..." = "对齐到主唱..."
 "After (the aligned version)" = "之后"
 "Not in time with the lead" = "与主唱不齐的部分"
+"Transport announcements" = "播放状态语音播报"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "播报播放、停止和录音状态的变化。选择“自动”时，Windows 会检查屏幕阅读器是否已启用。如果未检测到你的屏幕阅读器，请选择“开”。"

@@ -16124,3 +16124,5 @@ countries: id
 "Align to a lead vocal..." = "Sejajarkan dengan vokal utama..."
 "After (the aligned version)" = "Setelah"
 "Not in time with the lead" = "Tidak tepat dengan vokal utama"
+"Transport announcements" = "Pengumuman pemutaran"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "Umumkan perubahan pemutaran dan perekaman. Di Windows, mode otomatis memeriksa apakah pembaca layar aktif. Pilih Aktif jika pembaca layar Anda tidak terdeteksi."

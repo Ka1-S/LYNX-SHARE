@@ -5,6 +5,31 @@
 #include "core/ModifierMap.h" // (round 190sc: the Mac key names over plain())
 #include "core/History.h"
 #include "core/SongStats.h"
+#include "ui/TransportAnnouncements.h"
+
+TEST (ui_transport_announcements_follow_reader_and_ignore_muted_transitions)
+{
+    using Announcements = lynx::ui::TransportAnnouncements;
+    using Mode = Announcements::Mode;
+    Announcements speech;
+    const auto reader = [] { return true; };
+    const auto noReader = [] { return false; };
+    CHECK (speech.mode == Mode::automatic);
+    CHECK (Announcements::fromSetting (0) == Mode::automatic);
+    CHECK (Announcements::fromSetting (-1) == Mode::automatic);
+    CHECK (Announcements::fromSetting (3) == Mode::automatic);
+    CHECK (! speech.shouldAnnounce (0, false, reader)); // initial state
+    CHECK (! speech.shouldAnnounce (1, false, noReader));
+    CHECK (! speech.shouldAnnounce (1, false, reader)); // same state
+    CHECK (speech.shouldAnnounce (2, false, reader));
+    CHECK (! speech.shouldAnnounce (0, true, reader)); // snapshot
+    CHECK (speech.shouldAnnounce (0, false, reader));
+    speech.mode = Announcements::fromSetting (2);
+    CHECK (! speech.shouldAnnounce (1, false, reader));
+    speech.mode = Announcements::fromSetting (1);
+    CHECK (! speech.shouldAnnounce (1, false, noReader));
+    CHECK (speech.shouldAnnounce (0, false, noReader));
+}
 
 TEST (ui_hint_markup_parses_mouse_and_key_tokens)
 {

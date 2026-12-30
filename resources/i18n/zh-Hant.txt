@@ -16116,3 +16116,5 @@ countries: tw hk mo
 "Align to a lead vocal..." = "對齊到主唱..."
 "After (the aligned version)" = "之後"
 "Not in time with the lead" = "與主唱不齊的部分"
+"Transport announcements" = "播放狀態語音播報"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "播報播放、停止和錄音狀態的變化。選擇「自動」時，Windows 會檢查螢幕閱讀器是否已啟用。若未偵測到你的螢幕閱讀器，請選擇「開」。"

@@ -16117,3 +16117,5 @@ countries: ru by kz
 "Align to a lead vocal..." = "Выровнять по основному вокалу..."
 "After (the aligned version)" = "После"
 "Not in time with the lead" = "Не совпадает с основным вокалом"
+"Transport announcements" = "Озвучивание воспроизведения"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "Озвучивать изменения состояния воспроизведения и записи. В Windows автоматический режим проверяет, работает ли программа экранного доступа. Если она не обнаружена, выберите «Вкл.»."

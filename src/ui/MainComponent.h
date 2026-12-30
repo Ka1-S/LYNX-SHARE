@@ -48,6 +48,7 @@
 #include "ui/FrameTicker.h"
 #include "ui/Motion.h"
 #include "ui/Toolbar.h"
+#include "ui/TransportAnnouncements.h"
 #include "ui/SafeStartBar.h" // round 190zb_b
 #include "ui/Updater.h"
 #include "ui/WindowAudio.h" // issue #232 stage 2 (round 190nz)
@@ -743,7 +744,7 @@ private:
     int liveTypingOctave = 0, liveTypingVelocity = livekeys::liveTypingVelocityStart;
     bool liveTypingActive() const noexcept;
     bool typingPianoClipLaunch = false, typingPianoElsewhere = true; // round 190yl: the typing keyboard per layout (Live: off)
-    int announcedTransport = -1; // round 190yl (a11y): the transport state last announced (0 stopped, 1 playing, 2 recording)
+    ui::TransportAnnouncements transportAnnouncements;
     int typingVelocity = 100; // round 190yw (LYNX extra "typing.velocityKeys", core/InputExtras.h): C / V step it by 20
     bool captureDot = false; // (round 190zb sub-round a: the Capture MIDI dot on Record)
     int typingLayout = keys::typingpiano::pianoLayout();

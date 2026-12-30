@@ -16290,3 +16290,5 @@ countries: br
 "Align to a lead vocal..." = "Alinhar a uma voz principal..."
 "After (the aligned version)" = "Depois"
 "Not in time with the lead" = "Fora do tempo da voz principal"
+"Transport announcements" = "Anúncios de transporte"
+"Announce playback and recording changes. Auto checks for a screen reader on Windows. Choose On if yours is not detected." = "Anuncia mudanças na reprodução e na gravação. No Windows, o modo automático verifica se há um leitor de tela ativo. Se o seu não for detectado, escolha Ligado."
