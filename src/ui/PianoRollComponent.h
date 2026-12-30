@@ -1065,6 +1065,7 @@ private:
     // smooth wheel scrolling
     gesture::Glide glideX, glideY;
     bool gliding = false;
+    double lastGlideMs = 0.0; // when the scroll glide last moved
     // `immediate`: a trackpad's smooth scroll moves the view at once (the fingers carry it; round 170e)
     void glideBy (double ticks, double pixels, bool immediate = false);
     void glideFrame();

@@ -469,3 +469,18 @@ TEST (perf190wv_isolated_misses_start_a_render_ahead_probe)
     CHECK (! run ({ 10, 11 }).first); // (two at once: no probe)
     CHECK (! RenderAhead::probeWanted (0.0, 1.0, 0.1, 0.9)); // (serial work over the limit: still no probe)
 }
+
+#include "core/GlideTiming.h"
+
+TEST (scroll_glide_takes_the_same_time_at_any_refresh_rate)
+{
+    using namespace lynx::gesture;
+    Glide slow, fast;
+    slow.target = fast.target = 1000.0;
+    for (int i = 0; i < 6; ++i) // 100 ms at 60 Hz
+        slow.step (glideFraction (1000.0 / 60.0), 0.5);
+    for (int i = 0; i < 12; ++i) // 100 ms at 120 Hz
+        fast.step (glideFraction (1000.0 / 120.0), 0.5);
+    CHECK (std::abs (slow.current - fast.current) < 0.01);
+    CHECK (slow.current > 800.0 && slow.current < 900.0);
+}
