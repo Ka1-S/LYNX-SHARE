@@ -86,11 +86,17 @@ bool isBlackKey (int key)
     return n == 1 || n == 3 || n == 6 || n == 8 || n == 10;
 }
 
+// The corner radius of a note: 4 px, less on low rows and short notes so both ends still read against the grid lines
+float noteCornerRadius (juce::Rectangle<float> r)
+{
+    return juce::jlimit (1.0f, 4.0f, juce::jmin (r.getHeight() * 0.3f, r.getWidth() * 0.25f));
+}
+
 // Round 190jo (design190ia FM-15 / FM-16): FL's note, lit from the top (its upper part +6 %, the rest -4 % of its colour,
-// after FL's top-to-bottom gradient) with a 1 px edge at 72 % of it, radius 2 (one flat fill on rows under 8 px); `edge`: the state's outline (selected, hovered),
+// after FL's top-to-bottom gradient) with a 1 px edge at 72 % of it, corners by noteCornerRadius (one flat fill on rows under 8 px); `edge`: the state's outline (selected, hovered),
 // transparent for the note's own edge. The label is dark on a light note and light on a dark one (≥ 4.5:1 on the
 // velocity range of LYNX's red), bold, at the small text size.
-void paintNoteBody (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fill, juce::Colour edge, float corner = 2.0f)
+void paintNoteBody (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fill, juce::Colour edge, float corner)
 {
     // (perf: two solid fills instead of a gradient, whose brush the Direct2D renderer makes again for every note; the
     // upper half lighter reads as FL's top-lit note)
@@ -99,7 +105,11 @@ void paintNoteBody (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fi
     if (r.getHeight() >= 8.0f)
     {
         g.setColour (fill.withMultipliedBrightness (1.06f));
-        g.fillRect (juce::Rectangle<float> (r.getX() + 1.0f, r.getY() + 1.0f, r.getWidth() - 2.0f, std::floor (r.getHeight() * 0.45f)));
+        const auto top = juce::Rectangle<float> (r.getX() + 1.0f, r.getY() + 1.0f, r.getWidth() - 2.0f, std::floor (r.getHeight() * 0.45f));
+        const auto inner = juce::jmax (0.0f, corner - 1.0f);
+        juce::Path lit; // rounded at the top only, so it stays inside the note's corners
+        lit.addRoundedRectangle (top.getX(), top.getY(), top.getWidth(), top.getHeight(), inner, inner, true, true, false, false);
+        g.fillPath (lit);
     }
     g.setColour (edge.isTransparent() ? fill.withMultipliedBrightness (0.72f) : edge);
     g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.0f);
@@ -2173,7 +2183,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 if (r.getRight() < (float) grid.getX() || r.getX() > (float) grid.getRight() || outside (r, 2.0f))
                     continue;
                 g.setColour (textPrimary.withAlpha (0.30f));
-                g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
+                g.drawRoundedRectangle (r.reduced (0.5f), noteCornerRadius (r), 1.0f);
             }
         }
 
@@ -2188,9 +2198,9 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 if (r.getRight() < (float) grid.getX() || r.getX() > (float) grid.getRight() || outside (r, 2.0f))
                     continue;
                 g.setColour (textPrimary.withAlpha (0.14f));
-                g.fillRoundedRectangle (r, 2.0f);
+                g.fillRoundedRectangle (r, noteCornerRadius (r));
                 g.setColour (textPrimary.withAlpha (0.22f));
-                g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
+                g.drawRoundedRectangle (r.reduced (0.5f), noteCornerRadius (r), 1.0f);
             }
 
         for (const auto& n : pattern.notes)
@@ -2205,9 +2215,9 @@ void PianoRollComponent::paint (juce::Graphics& g)
             // (round 190jo FM-20: FL's ghosts are full-row bars, 1.48:1 over the field with a 1 px edge, no label: the
             // light text at 14 % with a 22 % edge reads the same on LYNX's dark rows)
             g.setColour (textPrimary.withAlpha (hovered ? 0.20f : editGhosts ? 0.17f : 0.14f));
-            g.fillRoundedRectangle (r, 2.0f);
+            g.fillRoundedRectangle (r, noteCornerRadius (r));
             g.setColour (textPrimary.withAlpha (hovered ? 0.40f : editGhosts ? 0.30f : 0.22f));
-            g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
+            g.drawRoundedRectangle (r.reduced (0.5f), noteCornerRadius (r), 1.0f);
 
             if (editGhosts && n.channel >= 0 && n.channel < (int) song.channels.size() && song.channels[(std::size_t) n.channel].colour != 0)
             {
@@ -2246,7 +2256,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 if (hovered)
                     fill = fill.brighter (0.18f);
                 // (round 190wt: a selected note is its colour alone, as FL's, its own edge; the hovered one keeps the light outline)
-                paintNoteBody (g, r, fill, hovered && ! selected ? textPrimary.withAlpha (0.75f) : juce::Colour(), nolength::is (n) ? 3.0f : 2.0f);
+                paintNoteBody (g, r, fill, hovered && ! selected ? textPrimary.withAlpha (0.75f) : juce::Colour(), nolength::is (n) ? 3.0f : noteCornerRadius (r));
             }
             if (nolength::is (n)) // FL's pill (issue #272, round 190tc: every note of no length): the body alone
                 continue;
@@ -2347,7 +2357,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
                     continue;
                 const auto r = noteRect (n);
                 const auto fill = theme::noteGroupColour (n.colour, n.velocity);
-                paintNoteBody (g, r, fill, {});
+                paintNoteBody (g, r, fill, {}, noteCornerRadius (r));
                 if (gesture::noteLabelFits (r.getWidth(), rowHeight))
                 {
                     g.setColour (noteLabelColour (fill));
