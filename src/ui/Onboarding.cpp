@@ -369,7 +369,7 @@ public:
         dividerY = r.getY();
         r.removeFromTop (12);
         auto row = r.removeFromTop (28);
-        const auto fit = [] (juce::Label& l) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (l.getFont(), l.getText())) + 10; };
+        const auto fit = [] (juce::Label& l) { return theme::labelColumnWidth ({ &l }, 0, 2000); };
         languageLabel.setBounds (row.removeFromLeft (fit (languageLabel)));
         languageBox.setBounds (row.removeFromLeft (150).reduced (0, 1));
         row.removeFromLeft (18);
