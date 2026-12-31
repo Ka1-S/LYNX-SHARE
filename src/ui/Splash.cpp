@@ -6,6 +6,7 @@
 #include <thread>
 
 #include "core/StartupSound.h"
+#include "core/ToolbarLayout.h"
 #include "engine/PluginHost.h"
 #include "ui/I18n.h"
 #include "ui/Motion.h" // (issue #520)
@@ -131,6 +132,17 @@ SplashScreen::~SplashScreen()
 
 void SplashScreen::showOnDesktop()
 {
+    // Match MainComponent's uiScale before creating the desktop peer so changing globalScaleFactor during startup
+    // cannot scale the card larger than its window and clip the right/bottom edges.
+    int uiScale = 100;
+    juce::StringArray lines;
+    lines.addLines (PluginHost::settingsFolder().getChildFile ("ui-options.txt").loadFileAsString());
+    for (const auto& line : lines)
+        if (line.upToFirstOccurrenceOf ("=", false, false).trim() == "uiScale")
+            uiScale = toolbarlayout::clampScale (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
+    if (uiScale != 100)
+        juce::Desktop::getInstance().setGlobalScaleFactor ((float) uiScale / 100.0f);
+
     if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
         setCentrePosition (display->userArea.getCentre());
 
