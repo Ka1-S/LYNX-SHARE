@@ -1,3 +1,4 @@
+#include "core/RollEdit.h"
 // Editor mouse grammar (core/EditorGestures.h): hit zones, what a press does, cursors and view maths.
 // Included from tests.cpp.
 
@@ -133,6 +134,21 @@ TEST (gesture_view_maths)
         ++frames;
     }
     CHECK (glide.current == 300.0 && frames > 3 && frames < 20);
+}
+
+TEST (roll_edit_join)
+{
+    std::vector<Note> notes (4); // a two-note chord, then two notes in other rows
+    for (int i = 0; i < 4; ++i)
+        notes[(std::size_t) i].start = i < 2 ? 0 : 96, notes[(std::size_t) i].length = 96, notes[(std::size_t) i].key = 60 + i;
+    const auto join = rolledit::find (notes, 0, true);
+    CHECK (join.left.size() == 2 && join.right.size() == 2);
+    CHECK (! rolledit::find (notes, 0, false).valid());
+    CHECK (rolledit::find (notes, 0, true, { 0, 2 }).right.size() == 1);
+    rolledit::moveJoin (notes, join.left.size(), 120, 24);
+    CHECK (notes[1].length == 120 && notes[3].start == 120 && notes[3].length == 72);
+    rolledit::moveJoin (notes, join.left.size(), 1000, 24);
+    CHECK (notes[0].length == 168 && notes[2].length == 24);
 }
 
 TEST (gesture_lane_values)

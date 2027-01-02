@@ -1,3 +1,4 @@
+#include "core/RollEdit.h"
 #include "core/NoteFinePitch.h"
 #include "ui/QuickPick.h" // (round 190zp-c)
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
@@ -3385,6 +3386,7 @@ void PianoRollComponent::beginTimeZoom (const juce::MouseEvent& e)
 
 void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
 {
+    joinLefts = 0;
     if (touchInput.mouseDown (e)) // round 190pm (P23): a finger in Touch mode is held back until it means something
         return;
     const AudioEngine::UndoGesture undoGesture (engine, AudioEngine::UndoGesture::begin); // (round 190jv: one undo step per gesture)
@@ -3845,6 +3847,20 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
             dragOriginals.push_back (notes[(std::size_t) i]);
 
         drag = rightEdge ? Drag::resize : leftEdge ? Drag::resizeLeft : Drag::move;
+
+        if (e.mods.isShiftDown() && (rightEdge || leftEdge))
+            if (const auto join = rolledit::find (notes, hit, rightEdge, wasSelected && selection.size() > 1 ? selection : std::vector<int> {});
+                join.valid())
+            {
+                dragIndices = join.left;
+                dragIndices.insert (dragIndices.end(), join.right.begin(), join.right.end());
+                dragOriginals.clear();
+                for (auto i : dragIndices)
+                    dragOriginals.push_back (notes[(std::size_t) i]);
+                drag = Drag::resize;
+                joinLefts = join.left.size();
+            }
+
         lastScaleDragKeys = 0; // (no scale step made yet)
         // round 190mr (DE-63): FL's click-and-hold on a note (copy) or at the resize cursor between two touching notes (glue)
         if (! e.mods.isShiftDown() && ! e.mods.isAltDown() && (tool == EditTool::pencil || tool == EditTool::brush))
@@ -4538,6 +4554,22 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::resize:
         {
+            if (joinLefts > 0)
+            {
+                auto moved = dragOriginals;
+                rolledit::moveJoin (moved, joinLefts, snapOn ? snap (xToTick (e.x), true) : (std::int64_t) xToTick (e.x),
+                                    snapOn ? gridTicks() : (std::int64_t) 10);
+
+                if (currentPattern (engine.getSong()).notes[(std::size_t) dragIndices[joinLefts]].start == moved[joinLefts].start)
+                    return;
+
+                editNotes ([this, moved] (Pattern& p) {
+                    for (std::size_t j = 0; j < dragIndices.size(); ++j)
+                        p.notes[(std::size_t) dragIndices[j]] = moved[j];
+                });
+                return;
+            }
+
             const auto& grabbed = dragOriginals[(std::size_t) (std::find (dragIndices.begin(), dragIndices.end(), dragNote) - dragIndices.begin())];
             const auto minimum = snapOn ? gridTicks() : (std::int64_t) 10;
             const auto end = snapOn ? snap (xToTick (e.x) + (double) gridTicks() / 2.0, true) : (std::int64_t) xToTick (e.x);
