@@ -8597,6 +8597,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         if (doubleRight)
         {
             drag = Drag::muting;
+            setMouseCursor (editorCursor (gesture::Cursor::mute));
             touchedClips.clear();
             muteSweep = {};
             bool r = false, l = false;
@@ -9779,6 +9780,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
                 if (e.getLengthOfMousePress() >= 350)
                 {
                     drag = Drag::knife;
+                    setMouseCursor (editorCursor (gesture::Cursor::slice));
                     knifeFrom = e.getMouseDownPosition();
                     knifeTo = e.getPosition();
                     knifeSlanted = e.mods.isShiftDown();

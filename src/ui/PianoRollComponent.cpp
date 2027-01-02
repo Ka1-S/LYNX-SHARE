@@ -4385,6 +4385,7 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
                 if (e.getLengthOfMousePress() >= 350)
                 {
                     drag = Drag::knife;
+                    setMouseCursor (editorCursor (gesture::Cursor::slice));
                     knifeFrom = e.getMouseDownPosition();
                     knifeTo = e.getPosition();
                     repaint();
