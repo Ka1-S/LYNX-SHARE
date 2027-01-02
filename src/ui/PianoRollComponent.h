@@ -1094,6 +1094,7 @@ private:
     bool dragSurvivesSwap();
     int dragNote = -1;              // grabbed note (reference for snap and preview)
     std::vector<int> dragIndices;   // notes that follow the drag
+    std::size_t joinLefts = 0;      // Shift+drag where notes meet: how many of dragIndices end there (they come first); 0 = off
     std::vector<Note> dragOriginals;
     std::int64_t grabOffset = 0;    // note tick - mouse tick at drag start
     std::int64_t lastLength = ticksPerStep * 2;
