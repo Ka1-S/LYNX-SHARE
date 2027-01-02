@@ -3715,6 +3715,7 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
             }
 
         drag = Drag::erase;
+        setMouseCursor (editorCursor (gesture::Cursor::erase)); // the right button erases whatever the tool
         startedOnEmpty = hit < 0;
         setSelection ({}); // indices change while deleting
 
@@ -4384,6 +4385,7 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
                 if (e.getLengthOfMousePress() >= 350)
                 {
                     drag = Drag::knife;
+                    setMouseCursor (editorCursor (gesture::Cursor::slice));
                     knifeFrom = e.getMouseDownPosition();
                     knifeTo = e.getPosition();
                     repaint();
