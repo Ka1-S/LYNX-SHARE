@@ -83,7 +83,10 @@ public:
         styleEditor (name);
         name.setComponentID ("name");
         name.setSelectAllWhenFocused (true);
-        name.onTextChange = [this] { updatePath(); };
+        name.onTextChange = [this] {
+            nameCleared = typedName().isEmpty(); // an emptied box stays empty, ready for a new name
+            updatePath();
+        };
         name.onReturnKey = [this] { commit(); };
         name.onEscapeKey = [this] { cancel(); };
         addAndMakeVisible (name);
@@ -263,7 +266,9 @@ private:
             return;
         autoName = fromStd (freeProjectName (folder.getFullPathName().toStdString(), setup.name.toStdString(), ownFolder.getToggleState(),
                                              ProjectFile::extension));
-        name.setText (autoName, juce::dontSendNotification);
+        name.setTextToShowWhenEmpty (autoName, name.findColour (juce::TextEditor::textColourId).withAlpha (0.45f));
+        if (! nameCleared) // (an empty box still saves as this name, shown greyed)
+            name.setText (autoName, juce::dontSendNotification);
     }
 
     void updatePath()
@@ -381,6 +386,7 @@ private:
     SaveProjectConfirm confirm;
     juce::File folder;
     juce::String autoName;
+    bool nameCleared = false;
     bool infoShown = false, busy = false;
     SectionTitle nameTitle;
     juce::Label nameLabel, locationLabel, location, createdLabel, titleLabel, authorLabel, urlLabel, genreLabel;
